@@ -1,81 +1,106 @@
 # gearless
 
-A local Windows desktop app that watches classic Outlook for NCD CHECK emails, runs checks in GEARS, keeps a local history, and helps prepare reply emails.
+A third-party Windows desktop client for **GEARS** (the NCD/vehicle exploration portal). It gives faster identifier lookup, structured results, local history, a review queue, reply drafting and optional Outlook-driven automation.
 
-> **Educational purposes only.** This is a personal hobby project. It is not affiliated with, sponsored by, or endorsed by GEARS, ECICS, Shift Technology, Okta, Microsoft, or any insurer. Use it at your own risk and make sure your use complies with the terms, policies, and laws that apply to you. The software is provided "as is", without warranty of any kind.
+The app is a client first: automation is one feature built on top of the same lookup pipeline used by manual search.
 
-## Features
+## What it provides
 
-- **Outlook monitoring**: watches classic Outlook for matching `NCD CHECK` emails and picks up the labelled NRIC/FIN/UEN/Workpass/VRN automatically.
-- **GEARS checks**: runs NRIC/FIN/UEN/Workpass/VRN checks and opens the matching GEARS page using the existing billable search ID.
-- **Review queue**: flags missing data, lower NCD, accidents, and claims.
-- **Mailing**: prepares replies from templates, previews/edits them, and sends through Outlook.
-- **History**: local searchable check and email history with sorting, filters, pagination, and deletion.
-- **Automatic updates**: checks GitHub Releases on launch and from the **Settings → Update** card, using the official Tauri updater with signed update packages.
-- **Local-first data**: credentials are encrypted with Windows DPAPI and stay on the PC.
+- **Identifier lookup**: NRIC, FIN, UEN, Workpass and VRN checks with local format/checksum validation.
+- **Structured output**: GEARS exploration data turned into a readable summary (insurer, policy period, current/renewal NCD, NCD protection, vehicles, accident and claim history).
+- **Local history**: every lookup stored in SQLite with the full raw JSON result, searchable/filterable and exportable via copy.
+- **Review queue**: cases that need attention are surfaced automatically (missing vehicle data, NCD drop, open claims, accidents in the last 3 years, API errors).
+- **Mailing**: builds replies from templates using a lookup result, allows editing before sending, and records sent mail.
+- **Outlook automation**: optionally watches classic Outlook for matching NCD CHECK mail and runs the same lookup flow in the background.
 
-## Download
+## How a lookup works
 
-Download the latest `gearless-setup.exe` from [GitHub Releases](../../releases/latest).
+gearless sits in front of the GEARS web application and uses the same services the browser does.
+
+1. **Classify the input.** The identifier is detected and normalised locally: NRIC/FIN checksum, VRN plate patterns, UEN and Workpass formats. Person identifiers are prioritised over VRNs when both are present.
+2. **Authenticate with GEARS/Okta.** Saved credentials are read from Windows DPAPI storage (`config.json` under `%LOCALAPPDATA%\gearless`). The app signs in through Okta using either a dedicated Chrome/Edge browser profile (Playwright) or the browserless HTTP flow. The Okta one-time code is read from classic Outlook via COM, or requested in-app. The bearer token is cached in `token.json` and refreshed automatically.
+3. **Run the GEARS search.** The app calls the GEARS GraphQL endpoint (`https://www.gears.com.sg/api/graphql`) with the bearer token and the site's expected headers. The search returns a `billableActionID` for that lookup; only one billable search runs at a time.
+4. **Fetch exploration details.** Using that `billableActionID`, the app requests the person/vehicle exploration data from GEARS (the same pages the web app loads at `/exploration/person` or `/exploration/vehicle`). If a person identifier was supplied, the person record is fetched first and the VRN is used to focus that person's owned vehicle; otherwise the VRN is queried directly.
+5. **Build the output.** The GEARS payload is parsed and normalised into the app's result model: policies, insurers, NCD values, NCD protection, vehicles, accidents and claims. Review reasons are computed locally from those values. The normalised result and raw payload are saved to `history.db` (SQLite).
+6. **Display and reuse.** The UI renders the summary cards, vehicle table and reasons, with the raw JSON available underneath. Opening a history entry reads the stored result rather than calling GEARS again. **Open in GEARS** builds the exploration URL with the stored `billableActionID`, so the site loads the existing search without submitting another billable request.
+
+When Outlook automation is enabled, the monitor polls classic Outlook over COM every 10 seconds, matches mail by subject and body labels, runs the same pipeline, stores the check, and creates a reply draft from the selected template. Replies can be reviewed/edited and sent through Outlook; the source mail can optionally be moved to a folder.
+
+## Architecture
+
+| Layer | Technology | Role |
+| --- | --- | --- |
+| Desktop shell | Tauri 2 (Rust) | Native window, sidecar process management, updater, app lifecycle |
+| UI | React 19 + TypeScript + Vite | Dashboard, search, review, history, mailing and settings screens |
+| Backend sidecar | Python (Flask app used through its test client) | GEARS/Okta client, SQLite history, Outlook COM integration, templates |
+| Browser automation | Playwright | Dedicated browser profile for browser sign-in and Open in GEARS session |
+| Storage | SQLite + JSON files | History database, config, encrypted credentials, token cache |
+| Updates | `tauri-plugin-updater` | GitHub Releases manifest, signature verification, NSIS update install |
+
+The Tauri shell starts `gearless-sidecar.exe` as a child process and talks to it over a JSON-lines request/response protocol on stdin/stdout. The sidecar exposes the existing Flask routes unchanged, so manual checks, automation and history all go through one code path.
+
+## Install
+
+Download `gearless-setup.exe` from the [latest GitHub release](../../releases/latest).
+
+Requirements:
 
 - Windows 10 or 11 (x64)
-- WebView2 Runtime (built into Windows 11; Windows 10 may need the runtime)
-- Classic Outlook desktop for automatic OTP/email reading
-- Google Chrome or Microsoft Edge for browser sign-in
+- WebView2 Runtime (included with Windows 11; available as a runtime update on Windows 10)
+- Classic Outlook desktop for OTP reading, mail monitoring and reply sending
+- Chrome or Edge for browser sign-in
 
-The installer is per-user and does not need administrator rights. Windows SmartScreen may warn because the installer is not code-signed. Verify the file by downloading it from this repository's Releases page.
-
-## First-time setup
-
-1. Run `gearless-setup.exe`.
-2. Open gearless from the Desktop or Start Menu.
-3. Click the account button at the bottom-left of the sidebar and choose **GEARS account**, then enter your GEARS email and password.
-4. Start automation from the Dashboard or Settings if you want background email monitoring.
-5. Use **Settings → Update** to check for a newer version.
+The installer is per-user (`%LOCALAPPDATA%\Programs\gearless`), does not need administrator rights, and keeps app data in `%LOCALAPPDATA%\gearless`.
 
 ## Data and privacy
 
-All app data stays under `%LOCALAPPDATA%\gearless\`:
+All application data stays in `%LOCALAPPDATA%\gearless\`:
 
-- `token.json` — cached authorization token
-- `config.json` — DPAPI-encrypted saved credentials
+- `token.json` — cached GEARS bearer token
+- `config.json` — DPAPI-encrypted GEARS credentials and login mode
 - `email_monitor.json` — automation settings and retry queue
-- `history.db` — local search history
+- `history.db` — local SQLite history
 - `chrome-profile\` — dedicated browser profile for GEARS sign-in
-- `app.log` — application log
+- `app.log` — Python sidecar log
 
-Nothing is sent anywhere except the services the app needs to talk to: Microsoft Outlook on the local PC, GEARS/Okta, and GitHub Releases for update checks. No credentials, tokens, or private keys are committed to this repository.
+The app makes network requests only to GEARS/Okta for authentication and lookups, and to GitHub Releases for update checks.
 
-## Updates
+## Updates and release files
 
-The app uses the official [`tauri-plugin-updater`](https://v2.tauri.app/plugin/updater/).
+The app uses the official Tauri updater against this repository's GitHub Releases:
 
-- Update checks read `latest.json` from the latest GitHub Release.
-- Release installers are signed with a Tauri updater private key; the matching public key is embedded in the app. Do not disable signature verification.
-- On launch, the app checks quietly and shows a toast with **Update now** if a newer version exists. **Settings → Update** shows the current status and provides **Check for updates** / **Update now**.
-- Installing an update closes the app, runs the new NSIS installer in passive mode, and restarts the new version.
+1. On launch (after a short delay) and from **Settings → Update**, the app downloads `latest.json` from the latest release.
+2. `latest.json` gives the new version, installer URL and detached signature.
+3. If a newer version exists, the app shows an update-available toast with **Update now**, and the Settings card shows the new version.
+4. **Update now** downloads `gearless-setup.exe`, verifies it against the public key embedded in the app, runs the NSIS installer in passive update mode (`/P /UPDATE /R`), and the installer restarts the app.
+
+Release assets:
+
+- `gearless-setup.exe` — the Windows NSIS installer. This is the only file needed for a manual install.
+- `gearless-setup.exe.sig` — the detached minisign signature for the installer, produced by the Tauri updater signing key. Existing apps use it (via `latest.json`) to verify the download; it is not needed when installing manually.
+- `latest.json` — the updater manifest consumed by installed copies.
+
+The private signing key is not in the repository. It is stored locally at `%USERPROFILE%\.tauri\gearless-updater.key` and in the repository secret `TAURI_SIGNING_PRIVATE_KEY`. Keep a secure backup of the private key; losing it prevents future updates from being accepted by existing installations.
 
 ### Publishing an update
 
-1. Bump the version in `app/desktop/package.json`, `app/desktop/src-tauri/tauri.conf.json`, `app/desktop/src-tauri/Cargo.toml`, and `app/desktop/src/hooks/use-updater.ts` (`DEFAULT_VERSION`), then refresh the lock files.
-2. Commit and push the changes.
-3. Create and push a matching version tag, for example `v2.2.6`:
+1. Update the version in `app/desktop/package.json`, `app/desktop/src-tauri/tauri.conf.json`, `app/desktop/src-tauri/Cargo.toml`, `app/desktop/src-tauri/Cargo.lock` and `app/desktop/src/hooks/use-updater.ts`.
+2. Commit the change with a simple version message, then tag and push, for example:
 
    ```powershell
-   git tag v2.2.6
-   git push origin v2.2.6
+   git commit -am "v2.2.7"
+   git tag v2.2.7
+   git push origin main v2.2.7
    ```
 
-4. The `.github/workflows/release.yml` workflow builds the Python sidecar, frontend, Tauri app, NSIS installer, signature, and `latest.json`, then publishes the release. The released `gearless-setup.exe` and `latest.json` are picked up by installed copies.
-
-The updater signing private key is stored in the GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password). Keep a secure backup of the private key: if it is lost, existing installations cannot be updated.
+3. `.github/workflows/release.yml` builds the Python sidecar, frontend, Tauri app, NSIS installer, signature and `latest.json`, then creates/updates the `v2.2.7` GitHub Release.
 
 ## Build from source
 
-Prerequisites: Windows x64, Python 3.12+, Node.js 22+, Rust stable, and the Tauri CLI (`npm install` in `app/desktop` installs it).
+Prerequisites: Windows x64, Python 3.12+, Node.js 22+, Rust stable, and the Tauri CLI (installed by `npm ci` in `app/desktop`).
 
 ```powershell
-# 1. Sidecar
+# 1. Python sidecar
 pip install -r app/backend/requirements.txt
 Push-Location app/backend
 pyinstaller --noconfirm --clean --workpath ..\..\build\sidecar-work --distpath ..\..\build\sidecar-dist gearless-sidecar.spec
@@ -88,25 +113,29 @@ Push-Location app\desktop
 npm ci
 npm run build
 
-# 3. Tauri NSIS installer (needs the updater signing key)
+# 3. Installer (requires the updater signing key)
 $env:TAURI_SIGNING_PRIVATE_KEY = "$env:USERPROFILE\.tauri\gearless-updater.key"
 npx tauri build --bundles nsis
 Pop-Location
 ```
 
-The NSIS installer and signature are written to `app/desktop/src-tauri/target/release/bundle/nsis/`.
+Installer output: `app/desktop/src-tauri/target/release/bundle/nsis/`.
 
-For UI work without building the desktop app, use `npm run dev` in `app/desktop` and open the Vite URL with `?mock` (for example `http://localhost:1420/?mock`) to run against the mock backend.
+For UI work without building the desktop app, run `npm run dev` in `app/desktop` and open the Vite URL with `?mock` (for example `http://localhost:1420/?mock`).
 
 ## Project layout
 
-- `app/backend/` — Python Flask sidecar (Outlook COM, GEARS/Okta login, history, email monitor)
-- `app/desktop/` — React + TypeScript UI and Tauri Rust shell
-- `app/desktop/src-tauri/` — Tauri configuration, updater setup, NSIS template
+- `app/backend/` — Python sidecar: GEARS/Okta client, parsing, history, Outlook automation
+- `app/desktop/` — React/TypeScript UI and Tauri Rust shell
+- `app/desktop/src-tauri/` — Tauri config, updater setup, NSIS template
 - `.github/workflows/release.yml` — automated build and GitHub Release pipeline
 
-## License and disclaimer
+## Notes
 
-MIT License. See [LICENSE](LICENSE).
+- This is an independent third-party client and a personal hobby project. It depends on GEARS/Okta endpoints and the GEARS web UI's current GraphQL behaviour, so upstream changes can break lookups or sign-in.
+- Use it only with accounts you are authorised to use, and in line with the terms and policies that apply to you.
+- State-changing actions (billable searches, sending mail, moving mail) are user-triggered unless Outlook automation is explicitly enabled.
 
-This project is for educational purposes only and is a hobby work project. It is not a commercial product and is not affiliated with or endorsed by any insurer, GEARS, Okta, Microsoft, or other third party. You are responsible for how you use it, including complying with any applicable terms of service and data-protection requirements.
+## License
+
+MIT. See [LICENSE](LICENSE).

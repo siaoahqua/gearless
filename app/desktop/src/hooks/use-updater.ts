@@ -27,7 +27,7 @@ export type UpdaterState = {
   error: string | null;
 };
 
-const DEFAULT_VERSION = "2.2.5";
+const DEFAULT_VERSION = "2.2.6";
 
 export function useUpdater() {
   const [state, setState] = useState<UpdaterState>({

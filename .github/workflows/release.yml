@@ -65,6 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
           $config = Get-Content app/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $version = $config.version
           $tag = "v$version"
@@ -80,7 +81,7 @@ jobs:
           $url = "https://github.com/$repo/releases/download/$tag/$assetName"
           $manifest = [ordered]@{
             version = $version
-            notes = "gearless $version"
+            notes = ""
             pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
             platforms = @{
               "windows-x86_64" = @{
@@ -94,11 +95,13 @@ jobs:
           Copy-Item $installer.FullName "dist-release/$assetName"
           Copy-Item $sigFile "dist-release/$assetName.sig"
           Set-Content -Path dist-release/latest.json -Value $manifest -Encoding utf8
+          $emptyNotes = Join-Path $PWD "dist-release/notes.txt"
+          [System.IO.File]::WriteAllText($emptyNotes, "")
 
-          $existing = gh release view $tag --repo $repo 2>$null
-          if (-not $existing) {
-            gh release create $tag --repo $repo --title "gearless $version" --notes "gearless $version" --latest
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $repo --title "v$version" --notes-file $emptyNotes --latest
           } else {
-            gh release edit $tag --repo $repo --latest
+            gh release edit $tag --repo $repo --title "v$version" --notes-file $emptyNotes --latest
           }
           gh release upload $tag --repo $repo --clobber "dist-release/$assetName" "dist-release/$assetName.sig" "dist-release/latest.json"
