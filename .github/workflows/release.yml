@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/desktop/package-lock.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Python dependencies
+        run: pip install -r app/backend/requirements.txt
+
+      - name: Build Python sidecar
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP "sidecar-work"
+          $dist = Join-Path $env:RUNNER_TEMP "sidecar-dist"
+          Push-Location app/backend
+          pyinstaller --noconfirm --clean --workpath $work --distpath $dist gearless-sidecar.spec
+          Pop-Location
+          New-Item -ItemType Directory -Force app/desktop/src-tauri/sidecar | Out-Null
+          Copy-Item -Recurse -Force "$dist/gearless-sidecar/*" app/desktop/src-tauri/sidecar
+
+      - name: Install and build frontend
+        working-directory: app/desktop
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Tauri app and NSIS installer
+        working-directory: app/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles nsis
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $config = Get-Content app/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $version = $config.version
+          $tag = "v$version"
+          $repo = "${{ github.repository }}"
+          $bundleDir = "app/desktop/src-tauri/target/release/bundle/nsis"
+          $installer = Get-ChildItem $bundleDir -Filter "*_x64-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "NSIS installer not found in $bundleDir" }
+          $sigFile = "$($installer.FullName).sig"
+          if (-not (Test-Path $sigFile)) { throw "Missing signature file $sigFile" }
+          $signature = (Get-Content $sigFile -Raw).Trim()
+
+          $assetName = "gearless-setup.exe"
+          $url = "https://github.com/$repo/releases/download/$tag/$assetName"
+          $manifest = [ordered]@{
+            version = $version
+            notes = "gearless $version"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = $signature
+                url = $url
+              }
+            }
+          } | ConvertTo-Json -Depth 6
+
+          New-Item -ItemType Directory -Force dist-release | Out-Null
+          Copy-Item $installer.FullName "dist-release/$assetName"
+          Copy-Item $sigFile "dist-release/$assetName.sig"
+          Set-Content -Path dist-release/latest.json -Value $manifest -Encoding utf8
+
+          $existing = gh release view $tag --repo $repo 2>$null
+          if (-not $existing) {
+            gh release create $tag --repo $repo --title "gearless $version" --notes "gearless $version" --latest
+          } else {
+            gh release edit $tag --repo $repo --latest
+          }
+          gh release upload $tag --repo $repo --clobber "dist-release/$assetName" "dist-release/$assetName.sig" "dist-release/latest.json"

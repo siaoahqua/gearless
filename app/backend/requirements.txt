@@ -1,0 +1,5 @@
+requests
+playwright
+pywin32
+flask
+pyinstaller

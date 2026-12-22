@@ -1,0 +1,12 @@
+html,
+body,
+#root {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+
+body {
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+}

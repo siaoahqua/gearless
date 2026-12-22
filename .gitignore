@@ -1,0 +1,40 @@
+# Dependencies and build output
+node_modules/
+app/desktop/node_modules/
+app/desktop/dist/
+app/desktop/src-tauri/target/
+app/desktop/src-tauri/gen/
+app/desktop/src-tauri/sidecar/
+app/backend/build/
+app/backend/dist/
+app/backend/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Local data, installers and release artifacts
+release/
+internal/
+landing/
+landing-deploy/
+installer/
+.wrangler/
+wrangler.jsonc
+*.exe
+*.zip
+*.pdb
+
+# Local configuration and secrets
+.env
+.env.*
+*.key
+*.pem
+*.sig
+config.json
+token.json
+email_monitor.json
+history.db
+
+# Legacy/scratch files
+/README.txt
+.DS_Store
+Thumbs.db
