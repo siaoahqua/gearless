@@ -4,6 +4,10 @@ Third party client for GEARS.
 
 gearless is a Windows desktop client for GEARS (the NCD and vehicle exploration portal). Its main workflow is manual lookup: enter an identifier, send the same search and exploration requests the GEARS web app sends, and read the result as a compact summary backed by the raw JSON. Local history, review flags and reply drafting are built around that lookup. Outlook monitoring is an optional feature that runs the same lookup automatically for matching mail.
 
+### What this aim to solve
+
+This client originally aims to save time between insurer to broker/intermediary communications for NCD checking. It extracts NRIC/VRN/UEN/FIN/WP from filtered email, runs the search and gives a detailed summary, also providing in-client mailing through Outlook (classic). I made this for my colleague who told me that sometimes NCD checking can be overloading. 
+
 ## How it works
 
 ### Sign-in
@@ -198,8 +202,13 @@ Download `gearless-setup.exe` from the [latest release](../../releases/latest). 
 
 Everything the app stores is under `%LOCALAPPDATA%\gearless`: `token.json` holds the cached bearer token and expiry; `config.json` holds DPAPI-encrypted GEARS credentials and login settings; `email_monitor.json` holds automation settings and its retry queue; `history.db` holds the SQLite lookup and mail history with raw JSON results; `chrome-profile` is the dedicated Playwright browser profile; and `app.log` is the sidecar log. The app connects to GEARS/Okta for authentication, lookups and Open in GEARS, reads/moves/sends mail through the local Outlook profile, and checks GitHub Releases for updates. It has no server component of its own.
 
-### Security risk
+## Security risk
 
 The security risk of using this client is virtually the same as using the original GEARS web client. Requests go directly from the PC to the same GEARS and Okta HTTPS endpoints with the same bearer token and the same GraphQL API the browser uses; there is no intermediary service operated by gearless. A token or set of credentials gives the same level of access as a signed-in GEARS browser session, and the app can only perform actions that the signed-in GEARS account and the local Outlook profile are allowed to perform, including billable searches and sending or moving mail.
 
 The local exposure is also comparable to a browser. `token.json` is a plain JSON token cache in the user profile, similar to browser session storage, while the saved password is protected by Windows DPAPI for that user. Anyone or any process running as that Windows user could read the cached token, the browser profile or `history.db`, just as they could read a logged-in browser profile or its saved session. Results fetched from GEARS are stored locally in `history.db`. The additional consideration is that gearless is third-party software running on the PC; keep the Windows account and machine trusted, and review or build from the source if that matters for the deployment.
+
+
+## Limitations
+
+This client is limited to the parameters of what GEARS provide through HTTPS that if changed, could break the code entirely.   
