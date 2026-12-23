@@ -52,15 +52,139 @@ The returned `billableActionID` is then included in a series of read-only GraphQ
 }
 ```
 
-The response has the same shape, with the selected fields under `data.exploreVehicle` or `data.explorePerson`. The client splits the exploration into several slices - identity and owned vehicles, policies, NCD, accident statistics, claimed amounts and claim records - and requests them in separate JSON calls. These read-only calls are retried on network errors, HTTP 429 and 5xx responses with backoff, using `Retry-After` when provided; each request has a 60 second timeout. GraphQL `errors` in the response are treated as failures. If a person identifier and a VRN are both supplied, the person record is loaded first and the VRN selects the matching owned vehicle; otherwise the VRN is queried directly.
+Each response is a JSON document whose payload sits under `data.exploreVehicle` or `data.explorePerson`. The client does not fetch everything in one query: it sends separate JSON requests for the result slices and keeps every response. Vehicle slices are labelled `details`, `owner and NCD`, `accident statistics`, `claimed amounts statistics`, `policies` and `claims`; person slices are `name`, `owned vehicles`, `accident statistics`, `claimed amounts statistics`, `claims`, `claims with status` and `policies`. These read-only calls are retried on network errors, HTTP 429 and 5xx responses with backoff, using `Retry-After` when provided; each request has a 60 second timeout. GraphQL `errors` in the response are treated as failures. If a person identifier and a VRN are both supplied, the person record is loaded first and the VRN selects the matching owned vehicle (plus a vehicle accident-statistics query using the same `billableActionID`); otherwise the VRN is queried directly.
+
+#### Details JSON
+
+The vehicle details requests select `vrn`, `type`, `make`, `makeNotInEnum`, `makeDescription`, `model`, `modifyDateUtc` and `id` from `exploreVehicle`. The owner/NCD request selects `owner.policy` (effective/expiration dates and insurer) and `owner.policyObject.specializations.mapping_PolicyObject_NoClaimsDiscount` entries (`identifier`, `coefficient`, `protection`). A simplified response shape:
+
+```json
+{
+  "data": {
+    "exploreVehicle": {
+      "vrn": "SBA1234G",
+      "type": "PrivateCar",
+      "make": "Toyota",
+      "makeDescription": "Toyota",
+      "makeNotInEnum": null,
+      "model": "...",
+      "modifyDateUtc": "...",
+      "owner": {
+        "policy": {
+          "effectiveDateOffset": "...",
+          "expirationDateOffset": "...",
+          "specializations": {
+            "mapping_Policy_Insurer": { "insurer": "..." }
+          }
+        },
+        "policyObject": {
+          "specializations": {
+            "mapping_PolicyObject_NoClaimsDiscount": [
+              { "identifier": { "Name": "CurrentNcd" }, "coefficient": 0.3, "protection": true },
+              { "identifier": { "Name": "RenewalNcd" }, "coefficient": 0.1, "protection": false }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Person lookups use `explorePerson` instead: `name` for the person's name and `ownedVehicles` for each vehicle, its policy specializations and its NCD entries. The normaliser reads `CurrentNcd` and `RenewalNcd` by identifier name and turns the coefficients into the displayed percentages.
+
+#### Policies JSON
+
+The `explorationVehicle: policies` and `explorationPerson: policies` requests return the policy history under `data.exploreVehicle.policies` or `data.explorePerson.policies`. Each policy carries `referenceCode`, `creationChannel`, `modifyDateUtc`, `effectiveDateOffset`, `expirationDateOffset`, `specializations.mapping_Policy_Insurer.insurer`, `specializations.mapping_Policy_Handling.policyRemarks`, `specializations.mapping_Policy_Motor.type`, its vehicle `objects` (registration number, make/model/type, NCD and termination reason) and its `persons` (Gears name, national identifier and policy role). A simplified shape:
+
+```json
+{
+  "data": {
+    "exploreVehicle": {
+      "policies": [
+        {
+          "referenceCode": "...",
+          "effectiveDateOffset": "...",
+          "expirationDateOffset": "...",
+          "specializations": {
+            "mapping_Policy_Insurer": { "insurer": "..." },
+            "mapping_Policy_Handling": { "policyRemarks": "..." },
+            "mapping_Policy_Motor": { "type": "..." }
+          },
+          "objects": [
+            {
+              "specializations": {
+                "mapping_Object_Motor_VehicleRegistration": { "number": "SBA1234G" },
+                "mapping_Object_Motor_Vehicle": { "make": "...", "model": "...", "type": "..." }
+              }
+            }
+          ],
+          "persons": [
+            {
+              "specializations": {
+                "mapping_Person_Gears": { "name": "..." },
+                "mapping_Person_NationalIdentifier": { "nationalIdentifier": "..." }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+The app de-duplicates policies by reference, dates, vehicle and insurer, and extracts policy type, cancellation/termination dates and NCD protection from the policy objects.
+
+#### Claims and accident reports JSON
+
+Claims and accident reports come from the `claims` field on the same exploration root: `data.exploreVehicle.claims[]` or `data.explorePerson.claims[]` (person queries use the `claims with status` slice). The JSON selection includes:
+
+- `id`, `referenceCode`, `type`, `status`, `paidAccess`, `versions[].submissionDate`
+- `specializations.mapping_Claim_Event.eventDateOffset`, `mapping_Claim_Handling.clientSystemCreateDateOffset`
+- `specializations.mapping_Claim_Category` and `mapping_Claim_Insurer.insurer`
+- `specializations.mapping_Claim_Amounts[]` (`identifier`, `amount`, including `ValueClaimed`)
+- `specializations.mapping_Claim_Accident.isLateReported`, `mapping_Claim_Motor_Checklist.anyInjuredPersons`, `anyOtherVehicleDamage`, and `mapping_Claim_Cause.detailedCircumstances`
+- `persons[]` with `mapping_ClaimPerson` party side and function, `objects[]` with `mapping_ClaimObject_Motor_Liability` (`liabilityCode`, `liabilityPercent`)
+- `matchedReports[]` (reference and vehicle registrations of linked reports) and `billableActions[]` (insurer)
+
+A simplified record:
+
+```json
+{
+  "referenceCode": "...",
+  "type": { "Name": "ReportOnly" },
+  "status": "...",
+  "versions": [{ "submissionDate": "..." }],
+  "specializations": {
+    "mapping_Claim_Category": { "categoryEnumIdentifier": "...", "categoryEnumValueId": "..." },
+    "mapping_Claim_Amounts": [{ "identifier": { "Name": "ValueClaimed" }, "amount": 12345.67 }],
+    "mapping_Claim_Insurer": { "insurer": "..." },
+    "mapping_Claim_Event": { "eventDateOffset": "..." },
+    "mapping_Claim_Accident": { "isLateReported": false },
+    "mapping_Claim_Motor_Checklist": { "anyInjuredPersons": false, "anyOtherVehicleDamage": false },
+    "mapping_Claim_Cause": { "detailedCircumstances": "..." }
+  },
+  "matchedReports": [{ "referenceCode": "...", "policy": { "objects": [] } }],
+  "billableActions": []
+}
+```
+
+The app classifies a record whose type is `ReportOnly` as an accident report (`record_type: "accident_report"`); other records are claims. Each normalised entry carries the reference, type/category, status, event date, incurred amount, insurer, vehicle, claim year, submission date, liability code/percent, late-report and injury flags, linked reports, parties and purchasing insurer. `matchedReports` links a claim back to the related accident report reference(s).
+
+Accident statistics are a separate JSON slice: `exploreVehicle` (used for VRN lookups and for the VRN-focused part of a person lookup) or `explorePerson` with `adhocStatistics.accidents[]` returns `{ total, startDate, endDate }` groups; for vehicle summaries the app converts those date windows into the "No. of accidents past 3 years" and "past 5 years" totals. The claimed-amount statistics slice returns `{ totalClaimedAmountsWhereTheVehicleWasInvolvedAsFirstPartyVehicle, startDate, endDate }` for vehicles, or `totalClaimedAmountsWhereThePersonWasInvolvedAsFirstPartyVehicleOwner` for persons; the app sums the windows covering the last 3 and 5 years. Detailed accident reports are the `ReportOnly` records in the claims slice, not a separate endpoint.
 
 ### Result and storage
 
 Every exploration response is JSON and is parsed into the app's normalised result model: vehicle details, insurer and policy period, current and renewal NCD coefficients, NCD protection, accident counts for the last 3 and 5 years, claim totals and claim records. Review flags (missing vehicle data, NCD drop, accidents, claims, errors) are computed locally from those values. The normalised result and the raw response are written to the local SQLite database `history.db`. The UI renders summary cards and tables from the normalised result and keeps the raw JSON available under the lookup and in History. Reopening a history record reads the stored result instead of calling GEARS again. "Open in GEARS" navigates to the GEARS exploration page using the stored identifier and `billableActionID`, so the site opens the existing search rather than starting another one.
 
-### Outlook automation
+### Outlook COM process
 
-When enabled, the monitor polls classic Outlook through COM every 10 seconds for mail matching the configured subject and label rules. Matched mail is queued and processed through the same search and exploration flow above. The reply is built from the selected template using that result, can be edited, and is sent through Outlook; the source mail can optionally be moved to a configured folder.
+Outlook integration runs inside the Python sidecar using `pywin32` (`pythoncom` and `win32com.client`) against the classic Outlook desktop profile on the same PC. Each operation calls `pythoncom.CoInitialize()`, acquires a process-wide `OUTLOOK_LOCK`, dispatches `Outlook.Application`, and gets the MAPI namespace with `GetNamespace("MAPI")`. The lock is shared by scanning, OTP reading, sending and folder moves so COM calls never overlap on the single-threaded Outlook object model; COM objects are released and `CoUninitialize()` runs in a `finally` block. The Tauri command handler runs sidecar requests on a blocking worker, so slow or busy Outlook COM calls do not freeze the desktop window.
+
+For the monitor, the sidecar opens the default **Inbox** (`GetDefaultFolder(6)`) and **Junk** (`GetDefaultFolder(23)`) folders, sorts each `folder.Items` by `[ReceivedTime]` descending (newest first), and walks at most 500 items per folder within the scan window. For each item it reads the `EntryID`, `ReceivedTime`, `Subject`, sender and body. Sender SMTP addresses come from `SenderEmailAddress`, the sender's MAPI SMTP property (`http://schemas.microsoft.com/mapi/proptag/0x39FE001E`) or `GetExchangeUser().PrimarySmtpAddress`; `To` and `CC` addresses come from `item.Recipients` (types 1 and 2) using the same SMTP property/Exchange lookup with the raw `item.To`/`item.CC` text as fallback. Mail is matched against the configured subject filter and watched GEARS address (must be in To, not CC), then identifiers are extracted from the subject and body (`Body`, falling back to text stripped from `HTMLBody`). Processed Outlook `EntryID`s are kept in `email_monitor.json` so the same mail is not queued twice. When Outlook is closed or a COM call fails, the scan raises, the monitor logs the error, leaves the read watermark in place and retries on the next 10-second poll.
+
+The Okta OTP reader uses the same MAPI access to search classic Outlook for the verification email, extracts the 6-digit code, and optionally moves that email to Deleted Items when the related setting is enabled. Sending a reply also uses COM: if the source mail's `EntryID` is known, the app calls `GetItemFromID(entryId)` and `Reply()` on the original item (otherwise `CreateItem(0)`), sets `To`/`Subject`, sets `BodyFormat = 2` (HTML), writes `HTMLBody` generated from the plain-text reply paragraphs (falling back to `Body`), and calls `Send()`. If "Move checked email to folder" is configured, the post-send move resolves the folder with `GetFolderFromID(folder EntryID, store ID)` and calls `item.Move(folder)`, storing the returned `EntryID`. The folder picker walks the primary mailbox's folder tree up to two levels (maximum 250 folders) and records each folder's `EntryID`, `StoreID`, name and path.
 
 ## Architecture
 
