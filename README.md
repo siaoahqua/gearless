@@ -4,10 +4,6 @@ Third party client for GEARS.
 
 gearless is a Windows desktop client for GEARS (the NCD and vehicle exploration portal). Its main workflow is manual lookup: enter an identifier, send the same search and exploration requests the GEARS web app sends, and read the result as a compact summary backed by the raw JSON. Local history, review flags and reply drafting are built around that lookup. Outlook monitoring is an optional feature that runs the same lookup automatically for matching mail.
 
-### What this aim to solve
-
-This client originally aims to save time between insurer to broker/intermediary communications for NCD checking. It extracts NRIC/VRN/UEN/FIN/WP from filtered email, runs the search and gives a detailed summary, also providing in-client mailing through Outlook (classic). I made this for my colleague who told me that sometimes NCD checking can be overloading. 
-
 ## How it works
 
 ### Sign-in
