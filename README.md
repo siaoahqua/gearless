@@ -2,7 +2,37 @@
 
 Third party client for GEARS.
 
-gearless is a Windows desktop client for GEARS (the NCD and vehicle exploration portal). Its main workflow is manual lookup: enter an identifier, send the same search and exploration requests the GEARS web app sends, and read the result as a compact summary backed by the raw JSON. Local history, review flags and reply drafting are built around that lookup. Outlook monitoring is an optional feature that runs the same lookup automatically for matching mail.
+gearless is a Windows desktop client for GEARS, the NCD and vehicle exploration portal used by general insurance intermediaries and insurers. It is aimed at users who already have a GEARS account and carry out NCD or vehicle-history checks as part of their normal work. It is not a public lookup service: there is no central gearless backend, and every lookup is authenticated with the user's own GEARS/Okta session and sent directly from the PC to GEARS.
+
+The main workflow is a single lookup. The user enters an NRIC, FIN, UEN, Workpass number or VRN in the Search screen. gearless validates the identifier locally, signs in if needed, sends the same GEARS GraphQL search and exploration requests the website sends, and presents the response as a structured report: current insurer and policy period, current and renewal NCD with protection, owned vehicles, accident counts and claim totals and records. The raw JSON returned by GEARS is kept alongside the summary. Every result is saved in local history, can be reopened without querying GEARS again, and can be opened on the GEARS site using the stored billable search ID.
+
+gearless can also watch classic Outlook when that feature is enabled. Matching NCD CHECK emails are queued, checked through the same lookup flow, and prepared as templated replies that the user can review, edit and send through Outlook. Outlook monitoring is optional; the lookup client and local history work without it.
+
+## Features
+
+### Lookup and result view
+
+The Search screen takes a person identifier (NRIC, FIN, UEN or Workpass) or a vehicle registration number (VRN), validates the format and checksum locally where applicable, and runs a GEARS lookup. If both a person identifier and a VRN are entered, the person record is loaded first and the result is focused on that person's matching vehicle. The result view shows a summary of the policy and NCD position, a vehicle table or grouped owned-vehicle list, accident counts for the past 3 and 5 years, claimed-amount totals for the same periods, and expandable claim and accident-report records. The raw GEARS JSON is available underneath the summary, and the result can be copied as text or opened on the GEARS exploration page.
+
+### Review queue and dashboard
+
+The Dashboard shows recent checks, review counts and activity for the current day. Checks whose result needs attention - missing vehicle data, a lower renewal NCD, accidents in the last 3 years, open claims or a lookup error - are collected in the Review queue. Review cases can be filtered by reason, marked as completed or dismissed after confirmation, and still remain visible in history with their resulting status.
+
+### Local history
+
+History has separate Checks and Emails tabs. The Checks tab lists every stored lookup with its date, identifier, identifier type, source (manual or email), status and review state. Rows can be searched, filtered and sorted, opened back into the full result and raw JSON, and selected for deletion. The Emails tab lists checked incoming emails and sent replies with their own search, type filter, sorting, selection and deletion. All history is local to the PC.
+
+### Mailing and replies
+
+The Mailing area lists incoming emails that produced a reply draft and replies that have already been sent. A reply can be rendered from a selected template using the stored check result, edited in the app, and sent through classic Outlook. Replies can also be dismissed. Sent replies are recorded in the Emails history.
+
+### Outlook monitoring
+
+Outlook monitoring is an optional background feature. When started, it scans classic Outlook for matching mail, queues matches and runs them through the normal lookup pipeline. Unchecked matches can be reviewed from the Scan emails screen, including reprocessing a chosen date range. The watched GEARS address, subject filter, label mappings and reply templates are configurable. When enabled, the sign-in flow can read the Okta verification code from Outlook and optionally move that verification email to Deleted Items, and checked source emails can optionally be moved to a chosen Outlook folder after a reply is sent.
+
+### Account and settings
+
+The account dialog manages the saved GEARS email and password, sign-in modes and sign-out. Settings holds the theme, browser or browserless sign-in selection, startup automation options, watch email, default reply template, folder and Outlook cleanup options. The Settings update card checks the project's GitHub Releases for a newer signed installer and shows either the current version status or an update-available state.
 
 ## How it works
 
@@ -204,7 +234,18 @@ The security risk of using this client is virtually the same as using the origin
 
 The local exposure is also comparable to a browser. `token.json` is a plain JSON token cache in the user profile, similar to browser session storage, while the saved password is protected by Windows DPAPI for that user. Anyone or any process running as that Windows user could read the cached token, the browser profile or `history.db`, just as they could read a logged-in browser profile or its saved session. Results fetched from GEARS are stored locally in `history.db`. The additional consideration is that gearless is third-party software running on the PC; keep the Windows account and machine trusted, and review or build from the source if that matters for the deployment.
 
-
 ## Limitations
 
-This client is limited to the parameters of what GEARS provide through HTTPS that if changed, could break the code entirely.   
+This client is limited to the parameters that GEARS provides over HTTPS; if those change, the code can break entirely. The main limitations are:
+
+- **GEARS and Okta can change without notice.** gearless is a third-party client built around GEARS's current web behaviour: its GraphQL operations, field names, response shape, headers, token storage and Okta tenant configuration. GEARS or Okta can change any of those, or add or change MFA, OTP delivery, rate limiting or bot controls, at any time. When that happens sign-in, search, specific result fields, Open in GEARS or automation can stop working or return incomplete data until gearless is updated. There is no official API contract or compatibility guarantee.
+- **Results depend on the GEARS account and billing rules.** The app uses the signed-in user's GEARS entitlements and submits billable searches through the same `billableActionID` mechanism as the site. GEARS can change billing behaviour, rate limits, billable ID lifetime or field-level permissions. gearless avoids automatic retries of the billable search and runs one billable search at a time, but the user remains responsible for searches made through the client. Open in GEARS can fail once the stored billable search ID expires; running a fresh lookup creates a new one.
+- **Classic Outlook desktop is required for mail features.** Outlook automation, OTP reading, reply sending and folder moves use Outlook COM (`Outlook.Application` and the MAPI namespace). They need classic Outlook installed, running and signed in to the same Windows profile. The new Outlook, Outlook on the web, shared or secondary mailboxes outside the primary mailbox's default Inbox/Junk folders, and other mail clients are not supported. Outlook being closed, slow or blocked by a COM prompt prevents those operations; Office updates or security policies can also break or restrict COM automation. If the Okta email is not available through Outlook, the OTP must be entered manually.
+- **Automation only covers matching mail while the app is running.** The monitor checks the Inbox and Junk folders of the primary mailbox, limited per scan, and only processes mail that satisfies the configured subject, recipient and identifier rules. Unusual labels, forwarded bodies, attachments without text in the body, mail in other folders, or mail outside the lookback/scan limits may be missed. The retry queue runs only while gearless is open.
+- **Parsing and normalisation are best effort.** Local identifier validation covers the supported NRIC/FIN/UEN/Workpass/VRN patterns; unusual identifiers or plates without the expected format/checksum can be rejected. Insurer names, policy/claim/accident records and date windows are mapped from the fields GEARS returns. Unknown codes are shown as raw values, and fields not present in the current GEARS response (or a slice that GEARS rejects) are omitted. Review flags and 3/5-year totals are derived from those responses and are aids, not an authoritative underwriting or claims record.
+- **Browser sign-in depends on the local browser stack.** Browser sign-in uses Playwright with a dedicated browser profile and the installed Chrome/Edge environment. Browser updates, Playwright compatibility, corporate browser policy or Okta changing its login pages can affect automated sign-in. Browserless mode avoids the browser but still depends on the Okta API flow and OTP delivery working as expected.
+- **Windows-only and local-only.** gearless targets Windows x64 with the WebView2 runtime. History and settings stay on one Windows account and PC; there is no sync, shared database, backup or multi-user support, and deleting history in the app is permanent. The app has to run on the PC where the lookups and Outlook access happen; closing it stops monitoring and pending retries.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
