@@ -45,6 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { ReviewView } from "@/views/review-view";
 import { SenderView } from "@/views/sender-view";
@@ -146,26 +147,30 @@ function FilterTemplateCard({
       <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="flex flex-row items-center gap-3 px-6 py-3">
           <div className="min-w-0 flex-1">
-            <CollapsibleTrigger asChild>
-              <button type="button" className="flex w-full items-center text-left">
-                <div className="truncate font-medium">
-                  {template.subject_filter || "No subject set"}
-                </div>
-              </button>
+            <CollapsibleTrigger
+              render={
+                <button type="button" className="flex w-full items-center text-left" />
+              }
+            >
+              <div className="truncate font-medium">
+                {template.subject_filter || "No subject set"}
+              </div>
             </CollapsibleTrigger>
           </div>
-          <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className="flex size-7 shrink-0 items-center justify-center text-muted-foreground outline-none"
-              aria-label={open ? "Collapse template" : "Expand template"}
-            >
-              <ChevronDownIcon
-                className={`size-4 transition-transform duration-200 ${
-                  open ? "rotate-180" : ""
-                }`}
+          <CollapsibleTrigger
+            render={
+              <button
+                type="button"
+                className="flex size-7 shrink-0 items-center justify-center text-muted-foreground outline-none"
+                aria-label={open ? "Collapse template" : "Expand template"}
               />
-            </button>
+            }
+          >
+            <ChevronDownIcon
+              className={`size-4 transition-transform duration-200 ${
+                open ? "rotate-180" : ""
+              }`}
+            />
           </CollapsibleTrigger>
         </CardHeader>
 
@@ -242,26 +247,30 @@ function ReplyTemplateCard({
       <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="flex flex-row items-center gap-3 px-6 py-3">
           <div className="min-w-0 flex-1">
-            <CollapsibleTrigger asChild>
-              <button type="button" className="flex w-full items-center text-left">
-                <div className="truncate font-medium">
-                  {template.name || `Template ${index + 1}`}
-                </div>
-              </button>
+            <CollapsibleTrigger
+              render={
+                <button type="button" className="flex w-full items-center text-left" />
+              }
+            >
+              <div className="truncate font-medium">
+                {template.name || `Template ${index + 1}`}
+              </div>
             </CollapsibleTrigger>
           </div>
-          <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className="flex size-7 shrink-0 items-center justify-center text-muted-foreground outline-none"
-              aria-label={open ? "Collapse template" : "Expand template"}
-            >
-              <ChevronDownIcon
-                className={`size-4 transition-transform duration-200 ${
-                  open ? "rotate-180" : ""
-                }`}
+          <CollapsibleTrigger
+            render={
+              <button
+                type="button"
+                className="flex size-7 shrink-0 items-center justify-center text-muted-foreground outline-none"
+                aria-label={open ? "Collapse template" : "Expand template"}
               />
-            </button>
+            }
+          >
+            <ChevronDownIcon
+              className={`size-4 transition-transform duration-200 ${
+                open ? "rotate-180" : ""
+              }`}
+            />
           </CollapsibleTrigger>
         </CardHeader>
 
@@ -510,12 +519,10 @@ export function AutomationView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Automation</h1>
-        <p className="text-sm text-muted-foreground">
-          Controls, mailing and Outlook email matching.
-        </p>
-      </div>
+      <PageHeader
+        title="Automation"
+        description="Controls, mailing and Outlook email matching."
+      />
 
       <Tabs value={tab} onValueChange={onTabChange}>
         <TabsList>
@@ -595,11 +602,13 @@ export function AutomationView({
                 </CardDescription>
                 <CardAction>
                   <ToggleGroup
-                    type="single"
                     variant="outline"
                     size="sm"
-                    value={chartHours}
-                    onValueChange={(value) => value && setChartHours(value)}
+                    value={[chartHours]}
+                    onValueChange={(value) => {
+                      const next = value[0];
+                      if (next === "12" || next === "24") setChartHours(next);
+                    }}
                   >
                     <ToggleGroupItem value="12">12h</ToggleGroupItem>
                     <ToggleGroupItem value="24">24h</ToggleGroupItem>
@@ -725,7 +734,7 @@ export function AutomationView({
             </CardHeader>
             <CardContent>
               {events.length ? (
-                <ScrollArea type="always" className="h-56">
+                <ScrollArea className="h-56">
                   <div className="flex flex-col divide-y pr-3">
                     {events.map((event, index) => (
                       <div
@@ -774,20 +783,16 @@ export function AutomationView({
 
         <TabsContent value="filter" className="mt-4">
           <div className="flex flex-col gap-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <h1 className="text-2xl font-semibold tracking-tight">
-                  Filters
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                  {templates.length} filters
-                </p>
-              </div>
-              <Button variant="outline" size="sm" onClick={addTemplate}>
-                <PlusIcon />
-                Add filter
-              </Button>
-            </div>
+            <PageHeader
+              title="Filters"
+              description={`${templates.length} filters`}
+              actions={
+                <Button variant="outline" size="sm" onClick={addTemplate}>
+                  <PlusIcon />
+                  Add filter
+                </Button>
+              }
+            />
 
             <div className="flex flex-col gap-4">
               {templates.map((template, index) => (
@@ -806,25 +811,20 @@ export function AutomationView({
 
         <TabsContent value="template" className="mt-4">
           <div className="flex flex-col gap-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <h1 className="text-2xl font-semibold tracking-tight">
-                  Templates
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                  {replyTemplates.length} template
-                  {replyTemplates.length === 1 ? "" : "s"}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={addReplyTemplate}
-              >
-                <PlusIcon />
-                Add template
-              </Button>
-            </div>
+            <PageHeader
+              title="Templates"
+              description={`${replyTemplates.length} template${replyTemplates.length === 1 ? "" : "s"}`}
+              actions={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={addReplyTemplate}
+                >
+                  <PlusIcon />
+                  Add template
+                </Button>
+              }
+            />
 
             <div className="flex flex-col gap-4">
               {replyTemplates.map((template, index) => (

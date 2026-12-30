@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/empty";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ReasonRow } from "@/components/reason-row";
+import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import {
   attentionVehicles,
@@ -199,27 +200,27 @@ export function ReviewView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Review</h1>
-          <p className="text-sm text-muted-foreground">
-            {items.length === 0
-              ? "No cases need review"
-              : items.length === 1
-                ? "1 case needs attention"
-                : `${items.length} cases need attention`}
-          </p>
-        </div>
-        <Tabs value={filter} onValueChange={onFilterChange}>
-          <TabsList className="h-auto flex-wrap justify-start">
-            {FILTERS.map((entry) => (
-              <TabsTrigger key={entry.value} value={entry.value}>
-                {entry.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      <PageHeader
+        title="Review"
+        description={
+          items.length === 0
+            ? "No cases need review"
+            : items.length === 1
+              ? "1 case needs attention"
+              : `${items.length} cases need attention`
+        }
+        actions={
+          <Tabs value={filter} onValueChange={onFilterChange}>
+            <TabsList className="h-auto flex-wrap justify-start">
+              {FILTERS.map((entry) => (
+                <TabsTrigger key={entry.value} value={entry.value}>
+                  {entry.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        }
+      />
 
       {filtered.length === 0 ? (
         <Card>

@@ -12,6 +12,9 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
 import {
   Collapsible,
@@ -33,8 +36,8 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { PageHeader } from "@/components/page-header";
 import { ReasonRow } from "@/components/reason-row";
 import {
   AccidentReportCards,
@@ -81,15 +84,19 @@ export function SearchView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
-        <p className="text-sm text-muted-foreground">
-          Run a new NRIC, FIN, UEN, work pass or vehicle check.
-        </p>
-      </div>
+      <PageHeader
+        title="Search"
+        description="Run a new NRIC, FIN, UEN, work pass or vehicle check."
+      />
 
       <Card>
-        <CardContent className="flex flex-col gap-6">
+        <CardHeader>
+          <CardTitle>New check</CardTitle>
+          <CardDescription>
+            Enter an identifier to check NCD and vehicle records in GEARS.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -115,7 +122,7 @@ export function SearchView({
           </form>
 
           {busy ? (
-            <Item variant="muted">
+            <Item variant="muted" size="sm">
               <ItemMedia>
                 <Spinner />
               </ItemMedia>
@@ -124,58 +131,70 @@ export function SearchView({
               </ItemContent>
             </Item>
           ) : null}
+        </CardContent>
+      </Card>
 
-          {result ? (
-            <>
-              <Separator />
+      {result ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+              <p className="text-sm text-muted-foreground">
+                Latest check result
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <ButtonGroup>
+                <Button
+                  size="sm"
+                  onClick={open}
+                  disabled={opening || !result.data.billableActionID}
+                >
+                  {opening ? <Spinner /> : <ExternalLinkIcon />}
+                  Open in GEARS
+                </Button>
+                <Button size="sm" variant="outline" onClick={onCopyResult}>
+                  <CopyIcon />
+                  Copy
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onSendEmail(result.data)}
+                >
+                  <MailIcon />
+                  Send email
+                </Button>
+              </ButtonGroup>
+              <CloseButton
+                onClick={onCloseSearch}
+                aria-label="Close search"
+              />
+            </div>
+          </div>
 
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-                  <p className="text-sm text-muted-foreground">Latest check result</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <ButtonGroup>
-                    <Button
-                      size="sm"
-                      onClick={open}
-                      disabled={opening || !result.data.billableActionID}
-                    >
-                      {opening ? <Spinner /> : <ExternalLinkIcon />}
-                      Open in GEARS
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={onCopyResult}>
-                      <CopyIcon />
-                      Copy
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onSendEmail(result.data)}
-                    >
-                      <MailIcon />
-                      Send email
-                    </Button>
-                  </ButtonGroup>
-                  <CloseButton
-                    onClick={onCloseSearch}
-                    aria-label="Close search"
-                  />
-                </div>
-              </div>
+          {result.data.issues?.length ? (
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>What needs attention</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="flex flex-col gap-2">
+                  {result.data.issues.map((reason, index) => (
+                    <ReasonRow key={index} reason={reason} />
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : null}
 
-              {result.data.issues?.length ? (
-                <div className="rounded-lg border bg-muted/30 p-4">
-                  <h3 className="text-sm font-medium">What needs attention</h3>
-                  <ul className="mt-3 flex flex-col gap-2">
-                    {result.data.issues.map((reason, index) => (
-                      <ReasonRow key={index} reason={reason} />
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {summary?.fields?.length ? (
+          {summary?.fields?.length ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Summary</CardTitle>
+                <CardDescription>{title}</CardDescription>
+              </CardHeader>
+              <CardContent>
                 <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {summary.fields.map((field, index) => (
                     <div key={index} className="flex flex-col gap-1">
@@ -186,52 +205,58 @@ export function SearchView({
                     </div>
                   ))}
                 </dl>
-              ) : null}
-
-              {(summary?.vehicle_groups || []).map((group, index) => (
-                <div key={index} className="flex flex-col gap-3">
-                  <h3 className="text-sm font-medium">{group.type || "Vehicles"}</h3>
-                  <VehicleTable vehicles={group.vehicles || []} />
-                </div>
-              ))}
-
-              <ClaimCards claims={summary?.claims} />
-              <AccidentReportCards claims={summary?.claims} />
-              <PolicyCards policies={summary?.policies} />
-
-              <Collapsible>
-                <CollapsibleTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full justify-between px-0"
-                  >
-                    Technical details
-                    <ChevronsUpDownIcon />
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <pre className="mt-2 max-h-72 overflow-auto rounded-md border bg-muted/50 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-muted-foreground">
-                    {JSON.stringify(result.data, null, 2)}
-                  </pre>
-                </CollapsibleContent>
-              </Collapsible>
-            </>
-          ) : !busy ? (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <SearchIcon />
-                </EmptyMedia>
-                <EmptyTitle>No check yet</EmptyTitle>
-                <EmptyDescription>
-                  Enter an identifier above to run a new NCD check.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+              </CardContent>
+            </Card>
           ) : null}
-        </CardContent>
-      </Card>
+
+          {(summary?.vehicle_groups || []).map((group, index) => (
+            <div key={index} className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium">
+                {group.type || "Vehicles"}
+              </h3>
+              <VehicleTable vehicles={group.vehicles || []} />
+            </div>
+          ))}
+
+          <ClaimCards claims={summary?.claims} />
+          <AccidentReportCards claims={summary?.claims} />
+          <PolicyCards policies={summary?.policies} />
+
+          <Collapsible>
+            <CollapsibleTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-between px-0"
+                />
+              }
+            >
+              Technical details
+              <ChevronsUpDownIcon />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <pre className="mt-2 max-h-72 overflow-auto rounded-md border bg-muted/50 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                {JSON.stringify(result.data, null, 2)}
+              </pre>
+            </CollapsibleContent>
+          </Collapsible>
+        </div>
+      ) : !busy ? (
+        <Card>
+          <Empty className="border-0">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <SearchIcon />
+              </EmptyMedia>
+              <EmptyTitle>No check yet</EmptyTitle>
+              <EmptyDescription>
+                Enter an identifier above to run a new NCD check.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </Card>
+      ) : null}
     </div>
   );
 }

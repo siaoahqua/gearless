@@ -25,18 +25,20 @@ export function DateTimePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full justify-between text-left font-normal"
-        >
-          <span className="flex items-center gap-2">
-            <CalendarIcon />
-            {format(value, "PPP")}
-          </span>
-          <span className="text-muted-foreground">{format(value, "p")}</span>
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-between text-left font-normal"
+          />
+        }
+      >
+        <span className="flex items-center gap-2">
+          <CalendarIcon />
+          {format(value, "PPP")}
+        </span>
+        <span className="text-muted-foreground">{format(value, "p")}</span>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar

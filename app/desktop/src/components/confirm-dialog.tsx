@@ -20,8 +20,8 @@ export function ConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  // Keep the last dialog content while Radix plays the close animation so the
-  // text does not flash to a fallback title after Cancel is pressed.
+  // Keep the last dialog content while the dialog plays the close animation so
+  // the text does not flash to a fallback title after Cancel is pressed.
   const lastState = useRef<ConfirmState | null>(null);
   if (state) lastState.current = state;
   const view = state ?? lastState.current;

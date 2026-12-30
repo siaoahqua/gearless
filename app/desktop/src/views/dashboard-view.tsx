@@ -1,9 +1,11 @@
-import { Fragment } from "react";
 import {
   ArrowRightIcon,
+  ArrowUpRightIcon,
   CheckCircle2Icon,
   ChevronRightIcon,
   ClipboardListIcon,
+  MailIcon,
+  ShieldCheckIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,7 @@ import {
   CardAction,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -31,8 +34,16 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
-import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { PageHeader } from "@/components/page-header";
 import { reasonIcon } from "@/components/reason-row";
 import { activityEvents } from "@/lib/activity";
 import { timeAgo } from "@/lib/format";
@@ -42,27 +53,37 @@ function StatCard({
   label,
   value,
   sub,
+  hint,
   onClick,
 }: {
   label: string;
   value: string;
   sub: string;
+  hint: string;
   onClick?: () => void;
 }) {
   return (
     <Card
       onClick={onClick}
-      className={onClick ? "cursor-pointer transition-colors hover:bg-muted/20" : ""}
+      className={
+        onClick
+          ? "cursor-pointer transition-colors hover:bg-muted/40"
+          : undefined
+      }
     >
       <CardHeader>
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-3xl font-semibold tracking-tight tabular-nums">
+        <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums">
           {value}
         </CardTitle>
         <CardAction>
-          <Badge variant="secondary">{sub}</Badge>
+          <Badge variant="outline">{sub}</Badge>
         </CardAction>
       </CardHeader>
+      <CardFooter className="justify-between gap-2 text-xs text-muted-foreground">
+        <span>{hint}</span>
+        {onClick ? <ArrowUpRightIcon className="size-3.5" /> : null}
+      </CardFooter>
     </Card>
   );
 }
@@ -77,6 +98,7 @@ export function DashboardView({
   onOpenCase,
   onOpenReview,
   onOpenMail,
+  onOpenAutomation,
 }: {
   status: Status | null;
   email: EmailStatus | null;
@@ -87,6 +109,7 @@ export function DashboardView({
   onOpenCase: (id: number) => void;
   onOpenReview: () => void;
   onOpenMail: () => void;
+  onOpenAutomation: () => void;
 }) {
   const stats = status?.history_stats;
   const total = stats?.needs_review ?? reviewItems.length;
@@ -95,59 +118,67 @@ export function DashboardView({
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const signedIn = Boolean(status?.token?.valid);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          {greeting}, {userName || "User"}.
-        </p>
-      </div>
+      <PageHeader
+        title="Dashboard"
+        description={`${greeting}, ${userName || "User"}.`}
+        actions={
+          <Button variant="outline" size="sm" onClick={onOpenAutomation}>
+            Open automation
+            <ArrowUpRightIcon />
+          </Button>
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Checks today"
           value={stats ? String(stats.today_total || 0) : "–"}
           sub={stats ? `${stats.today_success || 0} completed` : "Waiting"}
+          hint="Since midnight"
         />
         <StatCard
           label="Needs review"
           value={stats ? String(stats.needs_review || 0) : "–"}
           sub={stats?.needs_review ? "Open cases" : "All clear"}
+          hint="Review queue"
           onClick={onOpenReview}
         />
         <StatCard
           label="Mailing list"
           value={String(pendingReplies)}
           sub={pendingReplies ? "Waiting" : "All clear"}
+          hint="Replies to approve"
           onClick={onOpenMail}
         />
         <StatCard
           label="Automation"
           value={stats ? String(stats.email_total || 0) : "–"}
           sub="Email checks"
+          hint="Outlook monitor"
         />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Card className="overflow-hidden">
-        <CardHeader>
-          <CardTitle>Needs review</CardTitle>
-          <CardDescription>
-            {total ? `${total} open case${total === 1 ? "" : "s"}` : "No open cases"}
-          </CardDescription>
-          <CardAction>
-            <Button variant="outline" size="sm" onClick={onOpenReview}>
-              View all
-              <ArrowRightIcon />
-            </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="p-0">
-          {items.length === 0 ? (
-            <div className="px-6">
-              <Empty className="border">
+      <div className="grid items-start gap-4 lg:grid-cols-7">
+        <Card className="lg:col-span-4">
+          <CardHeader>
+            <CardTitle>Needs review</CardTitle>
+            <CardDescription>
+              {total ? `${total} open case${total === 1 ? "" : "s"}` : "No open cases"}
+            </CardDescription>
+            <CardAction>
+              <Button variant="outline" size="sm" onClick={onOpenReview}>
+                View all
+                <ArrowRightIcon />
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="p-0">
+            {items.length === 0 ? (
+              <Empty className="rounded-none border-t border-dashed">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <CheckCircle2Icon />
@@ -158,84 +189,149 @@ export function DashboardView({
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
-            </div>
-          ) : (
-            <ItemGroup>
-              {items.map((item, index) => {
-                const primary = item.reasons?.[0];
-                const reasons = item.reasons || [];
-                const text = primary?.text || item.reason || "Needs review";
-                const extra =
-                  reasons.length > 1 ? ` +${reasons.length - 1} more` : "";
-                const Icon = primary ? reasonIcon(primary) : ClipboardListIcon;
-                return (
-                  <Fragment key={item.id}>
-                    <Item
-                      asChild
-                      size="sm"
-                      className="cursor-pointer rounded-none px-6 py-3 text-left hover:bg-muted/50"
-                    >
-                      <button type="button" onClick={() => onOpenCase(item.id)}>
-                        <ItemMedia variant="icon">
-                          <Icon />
-                        </ItemMedia>
-                        <ItemContent className="min-w-0">
-                          <ItemTitle>{item.nric || "Unknown"}</ItemTitle>
-                          <ItemDescription>
-                            {text}
-                            {extra}
-                          </ItemDescription>
-                        </ItemContent>
-                        <ItemActions className="shrink-0">
-                          <span className="text-xs text-muted-foreground">
-                            {timeAgo(item.time)}
-                          </span>
-                          <ChevronRightIcon className="size-4 text-muted-foreground" />
-                        </ItemActions>
-                      </button>
-                    </Item>
-                    {index < items.length - 1 ? (
-                      <div className="px-6">
-                        <Separator />
-                      </div>
-                    ) : null}
-                  </Fragment>
-                );
-              })}
-            </ItemGroup>
-          )}
-        </CardContent>
-      </Card>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="pl-5">Case</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead className="hidden sm:table-cell">When</TableHead>
+                    <TableHead className="w-10 pr-5">
+                      <span className="sr-only">Open</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => {
+                    const primary = item.reasons?.[0];
+                    const reasons = item.reasons || [];
+                    const text =
+                      primary?.text || item.reason || "Needs review";
+                    const extra =
+                      reasons.length > 1
+                        ? ` +${reasons.length - 1} more`
+                        : "";
+                    const Icon = primary
+                      ? reasonIcon(primary)
+                      : ClipboardListIcon;
+                    return (
+                      <TableRow
+                        key={item.id}
+                        className="cursor-pointer"
+                        onClick={() => onOpenCase(item.id)}
+                      >
+                        <TableCell className="pl-5 font-medium whitespace-nowrap">
+                          {item.nric || "Unknown"}
+                        </TableCell>
+                        <TableCell className="max-w-[260px]">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Icon className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="truncate text-muted-foreground">
+                              {text}
+                              {extra}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="hidden text-muted-foreground whitespace-nowrap sm:table-cell">
+                          {timeAgo(item.time)}
+                        </TableCell>
+                        <TableCell className="pr-5 text-right">
+                          <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Activity</CardTitle>
-          <CardAction>
-            <Badge variant="outline">{email?.running ? "Live" : "Paused"}</Badge>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          {events.length ? (
-            <ScrollArea type="always" className="h-48">
-              <div className="flex flex-col divide-y pr-3">
-                {events.map((event, index) => (
-                  <div
-                    key={`${event.time}-${index}`}
-                    className="flex gap-3 py-2 text-xs leading-relaxed first:pt-0"
-                  >
-                    <span className="w-14 shrink-0 tabular-nums text-muted-foreground">
-                      {event.time || "—"}
-                    </span>
-                    <span className="min-w-0">{event.message}</span>
+        <div className="flex flex-col gap-4 lg:col-span-3">
+          <Card>
+            <CardHeader>
+              <CardTitle>Activity</CardTitle>
+              <CardDescription>Latest monitor events</CardDescription>
+              <CardAction>
+                <Badge variant={email?.running ? "secondary" : "outline"}>
+                  {email?.running ? "Live" : "Paused"}
+                </Badge>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              {events.length ? (
+                <ScrollArea className="h-48 pr-3">
+                  <div className="flex flex-col gap-3">
+                    {events.map((event, index) => (
+                      <div
+                        key={`${event.time}-${index}`}
+                        className="flex gap-3 text-xs leading-relaxed"
+                      >
+                        <span className="w-14 shrink-0 tabular-nums text-muted-foreground">
+                          {event.time || "–"}
+                        </span>
+                        <span className="min-w-0">{event.message}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </ScrollArea>
-          ) : (
-            <p className="text-sm text-muted-foreground">No activity yet.</p>
-          )}
-        </CardContent>
-      </Card>
+                </ScrollArea>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No activity yet.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Automation</CardTitle>
+              <CardDescription>Monitor and GEARS connection</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ItemGroup className="gap-2">
+                <Item variant="muted" size="sm">
+                  <ItemMedia variant="icon">
+                    <MailIcon />
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle>Email monitor</ItemTitle>
+                    <ItemDescription>
+                      {email?.running
+                        ? "Watching Outlook for NCD mail"
+                        : "Not running"}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <Badge variant={email?.running ? "secondary" : "outline"}>
+                      {email?.running
+                        ? email?.status === "error"
+                          ? "Retrying"
+                          : "Running"
+                        : "Paused"}
+                    </Badge>
+                  </ItemActions>
+                </Item>
+                <Item variant="muted" size="sm">
+                  <ItemMedia variant="icon">
+                    <ShieldCheckIcon />
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle>GEARS session</ItemTitle>
+                    <ItemDescription>
+                      {signedIn ? "Signed in and ready" : "Sign-in needed"}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <Badge variant={signedIn ? "secondary" : "destructive"}>
+                      {signedIn ? "Connected" : "Sign in"}
+                    </Badge>
+                  </ItemActions>
+                </Item>
+              </ItemGroup>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

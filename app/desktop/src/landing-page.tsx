@@ -143,14 +143,18 @@ function Hero() {
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Button asChild size="lg">
-            <a
-              href={DOWNLOAD_URL}
-              download={DOWNLOAD_IS_FILE ? true : undefined}
-            >
-              <DownloadIcon />
-              Download
-            </a>
+          <Button
+            render={
+              <a
+                href={DOWNLOAD_URL}
+                download={DOWNLOAD_IS_FILE ? true : undefined}
+              />
+            }
+            nativeButton={false}
+            size="lg"
+          >
+            <DownloadIcon />
+            Download
           </Button>
         </div>
 
@@ -210,14 +214,17 @@ function Downloads() {
           </CardHeader>
 
           <CardContent>
-            <Button asChild>
-              <a
-              href={DOWNLOAD_URL}
-              download={DOWNLOAD_IS_FILE ? true : undefined}
+            <Button
+              render={
+                <a
+                  href={DOWNLOAD_URL}
+                  download={DOWNLOAD_IS_FILE ? true : undefined}
+                />
+              }
+              nativeButton={false}
             >
-                <DownloadIcon />
-                Download
-              </a>
+              <DownloadIcon />
+              Download
             </Button>
           </CardContent>
         </Card>

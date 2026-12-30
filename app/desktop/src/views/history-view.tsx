@@ -76,6 +76,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmailSheet } from "@/components/email-sheet";
+import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import {
   emailHistoryDateValue,
@@ -129,21 +130,23 @@ function ColumnHeader<TData>({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-ml-3 h-8 data-[state=open]:bg-accent"
-        >
-          {title}
-          {column.getIsSorted() === "desc" ? (
-            <ArrowDownIcon />
-          ) : column.getIsSorted() === "asc" ? (
-            <ArrowUpIcon />
-          ) : (
-            <ChevronsUpDownIcon />
-          )}
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-3 h-8 data-popup-open:bg-accent"
+          />
+        }
+      >
+        {title}
+        {column.getIsSorted() === "desc" ? (
+          <ArrowDownIcon />
+        ) : column.getIsSorted() === "asc" ? (
+          <ArrowUpIcon />
+        ) : (
+          <ChevronsUpDownIcon />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuItem onClick={() => column.toggleSorting(false)}>
@@ -280,13 +283,8 @@ export function HistoryView({
           const selectedCount = rows.filter((row) => row.getIsSelected()).length;
           return (
             <Checkbox
-              checked={
-                selectedCount === 0
-                  ? false
-                  : selectedCount === rows.length
-                    ? true
-                    : "indeterminate"
-              }
+              checked={rows.length > 0 && selectedCount === rows.length}
+              indeterminate={selectedCount > 0 && selectedCount < rows.length}
               onCheckedChange={(value) =>
                 table.toggleAllPageRowsSelected(Boolean(value))
               }
@@ -404,9 +402,10 @@ export function HistoryView({
         id: "select",
         header: ({ table }) => (
           <Checkbox
-            checked={
-              table.getIsAllPageRowsSelected() ||
-              (table.getIsSomePageRowsSelected() ? "indeterminate" : false)
+            checked={table.getIsAllPageRowsSelected()}
+            indeterminate={
+              !table.getIsAllPageRowsSelected() &&
+              table.getIsSomePageRowsSelected()
             }
             onCheckedChange={(value) =>
               table.toggleAllPageRowsSelected(Boolean(value))
@@ -476,15 +475,17 @@ export function HistoryView({
         enableHiding: false,
         cell: ({ row }) => (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={(event) => event.stopPropagation()}
-                aria-label="Check actions"
-              >
-                <MoreHorizontalIcon />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={(event) => event.stopPropagation()}
+                  aria-label="Check actions"
+                />
+              }
+            >
+              <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
@@ -556,12 +557,10 @@ export function HistoryView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">History</h1>
-        <p className="text-sm text-muted-foreground">
-          Every check and email stored on this PC.
-        </p>
-      </div>
+      <PageHeader
+        title="History"
+        description="Every check and email stored on this PC."
+      />
 
       <Tabs
         value={tab}
@@ -617,15 +616,17 @@ export function HistoryView({
                 ) : null}
                 <Popover>
                   <span className="relative">
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant={activeEmailFilters ? "secondary" : "outline"}
-                        size="icon-sm"
-                        aria-label="Filters"
-                        aria-pressed={activeEmailFilters > 0}
-                      >
-                        <SlidersHorizontalIcon />
-                      </Button>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          variant={activeEmailFilters ? "secondary" : "outline"}
+                          size="icon-sm"
+                          aria-label="Filters"
+                          aria-pressed={activeEmailFilters > 0}
+                        />
+                      }
+                    >
+                      <SlidersHorizontalIcon />
                     </PopoverTrigger>
                     {activeEmailFilters ? (
                       <span className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary" />
@@ -758,9 +759,9 @@ export function HistoryView({
                     value={String(
                       emailTable.getState().pagination.pageSize,
                     )}
-                    onValueChange={(value) =>
-                      emailTable.setPageSize(Number(value))
-                    }
+                    onValueChange={(value) => {
+                      if (value) emailTable.setPageSize(Number(value));
+                    }}
                   >
                     <SelectTrigger className="h-8 w-[70px]">
                       <SelectValue />
@@ -841,15 +842,17 @@ export function HistoryView({
               ) : null}
               <Popover>
                 <span className="relative">
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant={activeFilters ? "secondary" : "outline"}
-                      size="icon-sm"
-                      aria-label="Filters"
-                      aria-pressed={activeFilters > 0}
-                    >
-                      <SlidersHorizontalIcon />
-                    </Button>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        variant={activeFilters ? "secondary" : "outline"}
+                        size="icon-sm"
+                        aria-label="Filters"
+                        aria-pressed={activeFilters > 0}
+                      />
+                    }
+                  >
+                    <SlidersHorizontalIcon />
                   </PopoverTrigger>
                   {activeFilters ? (
                     <span className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary" />
@@ -1006,7 +1009,9 @@ export function HistoryView({
                   </span>
                   <Select
                     value={String(table.getState().pagination.pageSize)}
-                    onValueChange={(value) => table.setPageSize(Number(value))}
+                    onValueChange={(value) => {
+                      if (value) table.setPageSize(Number(value));
+                    }}
                   >
                     <SelectTrigger className="h-8 w-[70px]">
                       <SelectValue />

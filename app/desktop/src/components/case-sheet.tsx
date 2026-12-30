@@ -244,15 +244,17 @@ export function CaseSheet({
                   <>
                     <Separator />
                     <Collapsible>
-                      <CollapsibleTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="w-full justify-between px-0"
-                        >
-                          Technical details
-                          <ChevronsUpDownIcon />
-                        </Button>
+                      <CollapsibleTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="w-full justify-between px-0"
+                          />
+                        }
+                      >
+                        Technical details
+                        <ChevronsUpDownIcon />
                       </CollapsibleTrigger>
                       <CollapsibleContent>
                         <pre className="mt-2 max-h-72 overflow-auto rounded-md border bg-muted/50 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-muted-foreground">
@@ -298,14 +300,16 @@ export function CaseSheet({
           )}
 
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="More actions"
-              >
-                <MoreHorizontalIcon />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="More actions"
+                />
+              }
+            >
+              <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               {review ? (

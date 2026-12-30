@@ -74,14 +74,17 @@ function ClaimCard({ claim }: { claim: ClaimDetail }) {
   return (
     <Collapsible>
       <Card className="w-full min-w-0 gap-0 overflow-hidden py-0">
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="group flex w-full min-w-0 items-center justify-between gap-4 px-5 py-3 text-left"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{title}</span>
+        <CollapsibleTrigger
+          render={
+            <button
+              type="button"
+              className="group flex w-full min-w-0 items-center justify-between gap-4 px-5 py-3 text-left"
+            />
+          }
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium">{title}</span>
                 {claim.reference ? (
                   <Badge variant="outline">{claim.reference}</Badge>
                 ) : null}
@@ -101,9 +104,8 @@ function ClaimCard({ claim }: { claim: ClaimDetail }) {
                   .join(" · ") || "View details"}
               </div>
             </div>
-            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
-          </button>
-        </CollapsibleTrigger>
+            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-180" />
+          </CollapsibleTrigger>
         <CollapsibleContent>
           <CardContent className="border-t pt-4 pb-5">
             <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -144,14 +146,17 @@ function AccidentReportCard({ report }: { report: ClaimDetail }) {
   return (
     <Collapsible>
       <Card className="w-full min-w-0 gap-0 overflow-hidden py-0">
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="group flex w-full min-w-0 items-center justify-between gap-4 px-5 py-3 text-left"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">Accident Report</span>
+        <CollapsibleTrigger
+          render={
+            <button
+              type="button"
+              className="group flex w-full min-w-0 items-center justify-between gap-4 px-5 py-3 text-left"
+            />
+          }
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium">Accident Report</span>
                 {report.reference ? (
                   <Badge variant="outline">{report.reference}</Badge>
                 ) : null}
@@ -171,9 +176,8 @@ function AccidentReportCard({ report }: { report: ClaimDetail }) {
                   .join(" · ") || "View details"}
               </div>
             </div>
-            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
-          </button>
-        </CollapsibleTrigger>
+            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-180" />
+          </CollapsibleTrigger>
         <CollapsibleContent>
           <CardContent className="border-t pt-4 pb-5">
             <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -290,14 +294,17 @@ function PolicyCard({ policy }: { policy: PolicyDetail }) {
   return (
     <Collapsible>
       <Card className="w-full min-w-0 gap-0 overflow-hidden py-0">
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="group flex w-full min-w-0 items-center justify-between gap-4 px-5 py-3 text-left"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">Policy</span>
+        <CollapsibleTrigger
+          render={
+            <button
+              type="button"
+              className="group flex w-full min-w-0 items-center justify-between gap-4 px-5 py-3 text-left"
+            />
+          }
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium">Policy</span>
                 {policy.reference ? (
                   <Badge variant="outline">{policy.reference}</Badge>
                 ) : null}
@@ -317,9 +324,8 @@ function PolicyCard({ policy }: { policy: PolicyDetail }) {
                   .join(" · ") || "View details"}
               </div>
             </div>
-            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
-          </button>
-        </CollapsibleTrigger>
+            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-180" />
+          </CollapsibleTrigger>
         <CollapsibleContent>
           <CardContent className="border-t pt-4 pb-5">
             <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

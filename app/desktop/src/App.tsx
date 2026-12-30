@@ -20,7 +20,12 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Separator } from "@/components/ui/separator";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { Toaster } from "@/components/ui/sonner";
 import { AccountDialog } from "@/components/account-dialog";
@@ -1403,12 +1408,16 @@ export default function App() {
         onOpenAccount={() => setAccountOpen(true)}
       />
 
-      <main className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
+      <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <header
-          className="flex h-16 shrink-0 items-center gap-2 px-4 select-none"
+          className="flex h-16 shrink-0 items-center gap-2 border-b border-border/60 px-4 select-none"
           data-tauri-drag-region="deep"
         >
           <SidebarTrigger className="-ml-1" />
+          <Separator
+            orientation="vertical"
+            className="mr-2 data-[orientation=vertical]:h-4"
+          />
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem className="hidden md:block">
@@ -1425,8 +1434,8 @@ export default function App() {
           </div>
         </header>
 
-        <ScrollArea type="always" className="min-h-0 flex-1">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-6">
               {error ? (
                 <Alert variant="destructive">
                   <AlertCircleIcon />
@@ -1468,6 +1477,10 @@ export default function App() {
                   }}
                   onOpenMail={() => {
                     setAutomationTab("sender");
+                    navigate("automation");
+                  }}
+                  onOpenAutomation={() => {
+                    setAutomationTab("controls");
                     navigate("automation");
                   }}
                 />
@@ -1569,7 +1582,7 @@ export default function App() {
               ) : null}
           </div>
         </ScrollArea>
-      </main>
+      </SidebarInset>
 
       <CaseSheet
         open={caseOpen}

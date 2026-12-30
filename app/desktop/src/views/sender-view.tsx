@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { PageHeader } from "@/components/page-header";
 import { formatTime } from "@/lib/format";
 import type { EmailReply, ReplyTemplate } from "@/lib/types";
 
@@ -110,16 +111,16 @@ export function SenderView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Mailing</h1>
-        <p className="text-sm text-muted-foreground">
-          {pending.length === 0
+      <PageHeader
+        title="Mailing"
+        description={
+          pending.length === 0
             ? "No replies waiting for approval"
             : pending.length === 1
               ? "1 reply waiting for approval"
-              : `${pending.length} replies waiting for approval`}
-        </p>
-      </div>
+              : `${pending.length} replies waiting for approval`
+        }
+      />
 
       {pending.length === 0 ? (
         <Card>

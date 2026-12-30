@@ -15,7 +15,7 @@ export function AppContextMenu({
 }) {
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger render={children as React.ReactElement} />
       <ContextMenuContent className="w-44">
         <ContextMenuItem onClick={onRefresh}>
           <RefreshCwIcon />

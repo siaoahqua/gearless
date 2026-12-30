@@ -6,6 +6,7 @@ import {
   LogOutIcon,
   Search,
   Settings,
+  ChevronsUpDownIcon,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -20,6 +21,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -56,24 +58,42 @@ export function AppSidebar({
   onNavigate: (view: View) => void;
   onOpenAccount: () => void;
 }) {
+  const { setOpenMobile } = useSidebar();
   const creds = status?.credentials || {};
   const address = creds.email_full || creds.email || "";
   const connection = connectionState(status, email);
   const signedIn = Boolean(status?.token?.valid);
+  const handleNavigate = (next: View) => {
+    onNavigate(next);
+    setOpenMobile(false);
+  };
 
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <div className="flex h-12 items-center gap-2 px-3 select-none group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0">
-          <img
-            src="/gearless-icon.png"
-            alt=""
-            className="size-8 shrink-0 rounded-lg object-contain"
-          />
-          <div className="grid flex-1 text-left text-sm leading-normal group-data-[collapsible=icon]:hidden">
-            <span className="font-semibold">gearless</span>
-          </div>
-        </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              render={<div />}
+              className="cursor-default select-none"
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sidebar-primary">
+                <img
+                  src="/gearless-icon.png"
+                  alt=""
+                  className="size-8 object-contain"
+                />
+              </div>
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-semibold">gearless</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  GEARS client
+                </span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent>
@@ -87,7 +107,8 @@ export function AppSidebar({
                   <SidebarMenuItem key={item.view}>
                     <SidebarMenuButton
                       isActive={view === item.view}
-                      onClick={() => onNavigate(item.view)}
+                      tooltip={item.label}
+                      onClick={() => handleNavigate(item.view)}
                     >
                       <Icon />
                       <span>{item.label}</span>
@@ -107,31 +128,27 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size="lg"
-                  aria-label="GEARS account"
-                >
-                  <Avatar className="size-8 rounded-full">
-                    <AvatarFallback className="rounded-full">
-                      {initialsFromEmail(address)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">
-                      {address || "GEARS account"}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {connection.text}
-                    </span>
-                  </div>
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                side="top"
-                align="start"
-                className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
+              <DropdownMenuTrigger
+                render={
+                  <SidebarMenuButton size="lg" aria-label="GEARS account" />
+                }
               >
+                <Avatar className="size-8 rounded-full">
+                  <AvatarFallback className="rounded-full">
+                    {initialsFromEmail(address)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-medium">
+                    {address || "GEARS account"}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {connection.text}
+                  </span>
+                </div>
+                <ChevronsUpDownIcon className="ml-auto size-4 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="end" className="min-w-56">
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col gap-0.5">
                     <span className="text-xs font-medium text-muted-foreground">

@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Spinner } from "@/components/ui/spinner";
+import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { emailState } from "@/lib/format";
 import type { UpdaterState } from "@/hooks/use-updater";
@@ -175,12 +176,10 @@ export function SettingsView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Appearance, monitoring and local data.
-        </p>
-      </div>
+      <PageHeader
+        title="Settings"
+        description="Appearance, monitoring and local data."
+      />
 
       <Card>
         <CardHeader>
@@ -202,7 +201,9 @@ export function SettingsView({
               <Select
                 items={themeItems}
                 value={theme === "light" ? "light" : "dark"}
-                onValueChange={setTheme}
+                onValueChange={(value) => {
+                  if (value) setTheme(value);
+                }}
               >
                 <SelectTrigger className="w-full max-w-48">
                   <SelectValue />
@@ -337,9 +338,9 @@ export function SettingsView({
               <Select
                 items={addressItems}
                 value={config.gears_email || undefined}
-                onValueChange={(value) =>
-                  onConfigChange({ ...config, gears_email: value })
-                }
+                onValueChange={(value) => {
+                  if (value) onConfigChange({ ...config, gears_email: value });
+                }}
                 onOpenChange={(open) => {
                   if (open) onLoadAddresses();
                 }}
@@ -391,12 +392,13 @@ export function SettingsView({
                 value={
                   config.default_reply_template || replyTemplates[0].id
                 }
-                onValueChange={(value) =>
-                  onConfigChange({
-                    ...config,
-                    default_reply_template: value,
-                  })
-                }
+                onValueChange={(value) => {
+                  if (value)
+                    onConfigChange({
+                      ...config,
+                      default_reply_template: value,
+                    });
+                }}
               >
                 <SelectTrigger
                   className="w-full max-w-48"
@@ -477,6 +479,7 @@ export function SettingsView({
                 items={replyFolderItems}
                 value={replyFolderValue}
                 onValueChange={(value) => {
+                  if (!value) return;
                   if (value === OFF_FOLDER) {
                     onConfigChange({
                       ...config,
