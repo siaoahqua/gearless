@@ -38,7 +38,8 @@
       },
       "nsis": {
         "installMode": "currentUser",
-        "template": "nsis/installer.nsi"
+        "template": "nsis/installer.nsi",
+        "installerIcon": "icons/icon.ico"
       }
     }
   },
