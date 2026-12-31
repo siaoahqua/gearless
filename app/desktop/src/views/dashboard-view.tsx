@@ -2,7 +2,6 @@ import { Fragment } from "react";
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
-  ChevronRightIcon,
   ClipboardListIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +23,6 @@ import {
 } from "@/components/ui/empty";
 import {
   Item,
-  ItemActions,
   ItemContent,
   ItemDescription,
   ItemGroup,
@@ -35,7 +33,6 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { reasonIcon } from "@/components/reason-row";
 import { activityEvents } from "@/lib/activity";
-import { timeAgo } from "@/lib/format";
 import type { EmailStatus, LogEntry, ReviewItem, Status } from "@/lib/types";
 
 function StatCard({
@@ -176,22 +173,19 @@ export function DashboardView({
                       className="cursor-pointer rounded-none px-6 py-3 text-left hover:bg-muted/50"
                     >
                       <button type="button" onClick={() => onOpenCase(item.id)}>
-                        <ItemMedia variant="icon">
+                        <ItemMedia
+                          variant="icon"
+                          className="size-9 self-center! rounded-lg bg-muted text-muted-foreground group-has-data-[slot=item-description]/item:translate-y-0!"
+                        >
                           <Icon />
                         </ItemMedia>
-                        <ItemContent className="min-w-0">
+                        <ItemContent className="min-w-0 gap-0.5">
                           <ItemTitle>{item.nric || "Unknown"}</ItemTitle>
                           <ItemDescription>
                             {text}
                             {extra}
                           </ItemDescription>
                         </ItemContent>
-                        <ItemActions className="shrink-0">
-                          <span className="text-xs text-muted-foreground">
-                            {timeAgo(item.time)}
-                          </span>
-                          <ChevronRightIcon className="size-4 text-muted-foreground" />
-                        </ItemActions>
                       </button>
                     </Item>
                     {index < items.length - 1 ? (
