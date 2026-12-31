@@ -240,9 +240,13 @@ export function ReviewView({
                 Filter by reason
               </p>
               <Tabs value={filter} onValueChange={onFilterChange}>
-                <TabsList className="grid h-auto w-full grid-cols-2">
+                <TabsList className="grid h-auto w-full grid-cols-2 gap-0.5 group-data-horizontal/tabs:h-auto">
                   {FILTERS.map((entry) => (
-                    <TabsTrigger key={entry.value} value={entry.value}>
+                    <TabsTrigger
+                      key={entry.value}
+                      value={entry.value}
+                      className="h-7"
+                    >
                       {entry.label}
                     </TabsTrigger>
                   ))}
