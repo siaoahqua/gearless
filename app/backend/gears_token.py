@@ -29,6 +29,7 @@ import os
 import re
 import secrets
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -58,6 +59,12 @@ BROWSER_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
 )
 _OKTA_SETTINGS_CACHE = {}
+_BEFORE_BROWSER_LAUNCH = None
+
+
+def set_before_browser_launch(callback):
+    global _BEFORE_BROWSER_LAUNCH
+    _BEFORE_BROWSER_LAUNCH = callback
 
 
 
@@ -453,22 +460,84 @@ def _get_otp_from_outlook(
             pass
 
 
-def _launch_context(playwright, headless):
-    kwargs = {
-        "user_data_dir": str(PROFILE_DIR),
-        "headless": headless,
-        "viewport": {"width": 1280, "height": 900},
-        "args": ["--disable-blink-features=AutomationControlled"],
-    }
-    for channel in ("chrome", "msedge"):
+def _kill_profile_browsers():
+    """Close leftover Chrome/Edge processes still holding our profile."""
+    if sys.platform != "win32":
+        return
+    profile = str(PROFILE_DIR).replace("'", "''")
+    script = (
+        "Get-CimInstance Win32_Process | "
+        f"Where-Object {{ $_.CommandLine -like '*{profile}*' }} | "
+        "ForEach-Object { & taskkill.exe /PID $_.ProcessId /T /F | Out-Null }"
+    )
+    try:
+        subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                script,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+        )
+    except Exception:
+        pass
+
+
+def _try_launch_channels(playwright, kwargs, failures):
+    for channel in ("msedge", "chrome"):
         try:
             return playwright.chromium.launch_persistent_context(
                 channel=channel, **kwargs
             )
+        except Exception as exc:
+            first_line = (str(exc) or exc.__class__.__name__).splitlines()[0]
+            failures.append(f"{channel}: {first_line[:250]}")
+    return None
+
+
+def _launch_context(playwright, headless):
+    if _BEFORE_BROWSER_LAUNCH is not None:
+        try:
+            _BEFORE_BROWSER_LAUNCH()
         except Exception:
-            continue
+            pass
+    kwargs = {
+        "user_data_dir": str(PROFILE_DIR),
+        "headless": headless,
+        "viewport": {"width": 1280, "height": 900},
+        "args": [
+            "--disable-blink-features=AutomationControlled",
+            "--no-first-run",
+            "--no-default-browser-check",
+        ],
+    }
+    failures = []
+    context = _try_launch_channels(playwright, kwargs, failures)
+    if context is not None:
+        return context
+    # A crashed/previous app session can leave Chrome/Edge holding the
+    # dedicated profile. Clear only processes using our profile, then retry.
+    _kill_profile_browsers()
+    context = _try_launch_channels(playwright, kwargs, failures)
+    if context is not None:
+        return context
     # Last resort: Playwright's bundled Chromium.
-    return playwright.chromium.launch_persistent_context(**kwargs)
+    try:
+        return playwright.chromium.launch_persistent_context(**kwargs)
+    except Exception as exc:
+        first_line = (str(exc) or exc.__class__.__name__).splitlines()[0]
+        failures.append(f"bundled: {first_line[:250]}")
+        raise RuntimeError(
+            "Could not start the GEARS browser. Close any leftover gearless "
+            "browser window and try again. " + " | ".join(failures)
+        ) from exc
 
 
 class LoginError(RuntimeError):
@@ -1125,14 +1194,22 @@ def _capture_with_browser(
             print(f"Using Chrome profile: {PROFILE_DIR}", file=sys.stderr)
 
         if auto_login and credentials:
-            _attempt_auto_login(
-                page,
-                credentials,
-                otp_mode,
-                otp_timeout,
-                config,
-                prompt_otp=prompt_otp,
-            )
+            try:
+                _attempt_auto_login(
+                    page,
+                    credentials,
+                    otp_mode,
+                    otp_timeout,
+                    config,
+                    prompt_otp=prompt_otp,
+                )
+            except Exception as exc:
+                if "closed" in (str(exc) or "").lower():
+                    raise RuntimeError(
+                        "The browser window was closed before login finished. "
+                        "Try again."
+                    ) from exc
+                raise
         elif auto_login:
             print(
                 "No saved credentials; log in manually in the Chrome window.",

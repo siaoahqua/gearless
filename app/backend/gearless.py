@@ -28,7 +28,7 @@ from werkzeug.serving import make_server
 import gears_core
 import history_store
 import email_monitor
-from gears_token import DATA_DIR, _launch_context
+from gears_token import DATA_DIR, _launch_context, set_before_browser_launch
 
 APP_KEY = secrets.token_urlsafe(32)
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -334,10 +334,15 @@ def _site_worker():
                 try:
                     request = SITE_QUEUE.get(timeout=1)
                 except queue.Empty:
-                    if not context.pages:
+                    try:
+                        if not context.pages:
+                            break
+                    except Exception:
                         break
                     continue
 
+                if request is None:
+                    break
                 identifier, search_type, billable_action_id = request
                 try:
                     if first and context.pages:
@@ -376,7 +381,10 @@ def _site_worker():
                 except Exception as exc:
                     print(f"Could not open GEARS tab: {exc}", file=sys.stderr)
 
-            context.close()
+            try:
+                context.close()
+            except Exception:
+                pass
     except Exception as exc:
         SITE_ERROR.append(str(exc) or exc.__class__.__name__)
         SITE_READY.set()
@@ -385,6 +393,20 @@ def _site_worker():
         SITE_READY.clear()
         with SITE_LOCK:
             SITE_WORKER = None
+
+
+def _close_site_browser():
+    """Close the persistent GEARS browser before another browser launch."""
+    with SITE_LOCK:
+        worker = SITE_WORKER
+    if worker is None or worker is threading.current_thread() or not worker.is_alive():
+        return
+    SITE_STOP.set()
+    SITE_QUEUE.put(None)
+    worker.join(timeout=15)
+
+
+set_before_browser_launch(_close_site_browser)
 
 
 def start_site_launch(identifier, search_type, billable_action_id):

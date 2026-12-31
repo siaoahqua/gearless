@@ -143,11 +143,67 @@ async fn api_request(
     Ok(json!({ "status": status, "data": data }))
 }
 
+fn stop_child(child: &mut Child) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let pid = child.id().to_string();
+        let _ = Command::new("taskkill")
+            .args(["/PID", &pid, "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x08000000)
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 fn stop_sidecar(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<Mutex<Sidecar>>() {
         if let Ok(mut sidecar) = state.lock() {
-            let _ = sidecar.child.kill();
-            let _ = sidecar.child.wait();
+            stop_child(&mut sidecar.child);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn apply_windows_icons(window: &tauri::WebviewWindow) {
+    use windows_sys::Win32::Foundation::{LPARAM, WPARAM};
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, LoadImageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON,
+        LR_DEFAULTCOLOR, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, WM_SETICON,
+    };
+
+    let Ok(hwnd) = window.hwnd() else {
+        return;
+    };
+    unsafe {
+        let instance = GetModuleHandleW(std::ptr::null());
+        let resource = 32512usize as *const u16;
+        for (slot, cx, cy) in [
+            (ICON_BIG, SM_CXICON, SM_CYICON),
+            (ICON_SMALL, SM_CXSMICON, SM_CYSMICON),
+        ] {
+            let width = GetSystemMetrics(cx);
+            let height = GetSystemMetrics(cy);
+            let icon = LoadImageW(
+                instance,
+                resource,
+                IMAGE_ICON,
+                width,
+                height,
+                LR_DEFAULTCOLOR,
+            );
+            if !icon.is_null() {
+                SendMessageW(
+                    hwnd.0 as _,
+                    WM_SETICON,
+                    slot as WPARAM,
+                    icon as isize as LPARAM,
+                );
+            }
         }
     }
 }
@@ -212,8 +268,7 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle, state: tauri::State<'_, Mutex<Sidecar>>) {
     if let Ok(mut sidecar) = state.lock() {
-        let _ = sidecar.child.kill();
-        let _ = sidecar.child.wait();
+        stop_child(&mut sidecar.child);
     }
     app.exit(0);
 }
@@ -223,6 +278,8 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
+                #[cfg(windows)]
+                apply_windows_icons(&window);
                 if let Ok(Some(monitor)) = window.current_monitor() {
                     let logical = monitor.size().to_logical::<f64>(monitor.scale_factor());
                     let width = (logical.width - 80.0).clamp(900.0, 1400.0);

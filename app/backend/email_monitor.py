@@ -48,6 +48,7 @@ MAX_RETRY_ATTEMPTS = 500
 # (but has an older ReceivedTime) is still picked up automatically.
 SCAN_LOOKBACK_SECONDS = 2 * 3600
 DEEP_SCAN_LOOKBACK_SECONDS = 24 * 3600
+DEEP_SCAN_INTERVAL_SECONDS = 30 * 60
 BASE_RETRY_DELAY = 60
 MAX_RETRY_DELAY = 3600
 LOGIN_WAIT_SECONDS = 600
@@ -922,9 +923,9 @@ def _load_monitor_config():
         default_reply = reply_templates[0]["id"]
     config["default_reply_template"] = default_reply
     config.pop("notifications", None)
-    # The UI no longer asks about catch-up. Assume "catch up all".
-    if config.get("catch_up_policy") not in ("all", "24h", "7d", "now"):
-        config["catch_up_policy"] = "all"
+    # The UI no longer asks about catch-up. Always catch up on mail that
+    # arrived while gearless was not running.
+    config["catch_up_policy"] = "all"
     # Polling and cooldown are fixed; they are no longer settings.
     config["poll_seconds"] = 10
     config["cooldown_seconds"] = 0
@@ -991,7 +992,7 @@ def _config_for_ui(config):
         "reply_modules": reply_module_catalog(),
         "poll_seconds": 10,
         "cooldown_seconds": 0,
-        "catch_up_policy": config.get("catch_up_policy") or "ask",
+        "catch_up_policy": "all",
         "last_check": _format_time(config.get("last_received_ts")),
         "gears_email": config.get("gears_email") or "",
         "pending_retries": len(config.get("pending_retries") or {}),
@@ -1942,6 +1943,7 @@ class EmailMonitor:
         self._login_retry_ts = 0.0
         self._login_attempts = 0
         self.processing = False
+        self._last_deep_scan = _now()
 
     def configure_login_callback(self, callback, status_callback=None):
         self.login_callback = callback
@@ -3324,9 +3326,14 @@ class EmailMonitor:
                 return
 
         scan_start = _now()
+        now = _now()
         with self._lock:
             deep_scan = self._deep_scan_once
             self._deep_scan_once = False
+            if not deep_scan and now - self._last_deep_scan >= DEEP_SCAN_INTERVAL_SECONDS:
+                deep_scan = True
+            if deep_scan:
+                self._last_deep_scan = now
             until_ts = self._force_until
             self._force_until = None
             watermark = self.config.get("last_received_ts") or scan_start
