@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
+import { UpdateToast } from "@/components/update-toast";
 import {
   checkForUpdate,
   installUpdate,
@@ -27,7 +28,7 @@ export type UpdaterState = {
   error: string | null;
 };
 
-const DEFAULT_VERSION = "3.0.1";
+const DEFAULT_VERSION = "3.0.2";
 
 export function useUpdater() {
   const [state, setState] = useState<UpdaterState>({
@@ -149,16 +150,21 @@ export function useUpdater() {
           }));
           if (notifiedRef.current !== update.version) {
             notifiedRef.current = update.version;
-            toast("Update available", {
-              description: `gearless v${update.version} is ready to install.`,
-              duration: 15000,
-              action: {
-                label: "Update now",
-                onClick: () => {
-                  void installNow();
-                },
+            toast.custom(
+              (id) =>
+                createElement(UpdateToast, {
+                  id,
+                  version: update.version,
+                  onInstall: () => {
+                    void installNow();
+                  },
+                }),
+              {
+                duration: 15000,
+                unstyled: true,
+                closeButton: false,
               },
-            });
+            );
           }
         } else {
           updateRef.current = null;

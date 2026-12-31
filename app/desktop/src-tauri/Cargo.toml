@@ -1,6 +1,6 @@
 [package]
 name = "gearless"
-version = "3.0.1"
+version = "3.0.2"
 description = "gearless"
 authors = ["gearless"]
 edition = "2021"
@@ -23,4 +23,4 @@ opt-level = "s"
 strip = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

@@ -168,6 +168,78 @@ fn stop_sidecar(app: &tauri::AppHandle) {
 }
 
 #[cfg(windows)]
+fn notify_shell_icon_refresh() {
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::{Path, PathBuf};
+    use windows_sys::Win32::UI::Shell::{
+        SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNE_UPDATEITEM, SHCNF_IDLIST, SHCNF_PATHW,
+    };
+
+    fn notify_path(path: &Path) {
+        let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+        wide.push(0);
+        unsafe {
+            SHChangeNotify(
+                SHCNE_UPDATEITEM as i32,
+                SHCNF_PATHW,
+                wide.as_ptr() as *const c_void,
+                std::ptr::null(),
+            );
+        }
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        notify_path(&exe);
+    }
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        let shortcut = PathBuf::from(appdata)
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+            .join("gearless.lnk");
+        if shortcut.exists() {
+            notify_path(&shortcut);
+        }
+    }
+
+    // Refresh the Windows icon cache once after each app version change so
+    // Explorer/taskbar do not keep an icon from a previous release.
+    let version = env!("CARGO_PKG_VERSION");
+    let marker = std::env::var("LOCALAPPDATA").ok().map(|dir| {
+        PathBuf::from(dir)
+            .join("gearless")
+            .join("shell-icon-version.txt")
+    });
+    let changed = match marker {
+        Some(marker) => {
+            let previous = std::fs::read_to_string(&marker).unwrap_or_default();
+            if previous.trim() != version {
+                if let Some(parent) = marker.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::write(&marker, version);
+                true
+            } else {
+                false
+            }
+        }
+        None => true,
+    };
+    if changed {
+        unsafe {
+            SHChangeNotify(
+                SHCNE_ASSOCCHANGED as i32,
+                SHCNF_IDLIST,
+                std::ptr::null(),
+                std::ptr::null(),
+            );
+        }
+    }
+}
+
+#[cfg(windows)]
 fn apply_windows_icons(window: &tauri::WebviewWindow) {
     use windows_sys::Win32::Foundation::{LPARAM, WPARAM};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -279,7 +351,10 @@ fn main() {
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 #[cfg(windows)]
-                apply_windows_icons(&window);
+                {
+                    apply_windows_icons(&window);
+                    notify_shell_icon_refresh();
+                }
                 if let Ok(Some(monitor)) = window.current_monitor() {
                     let logical = monitor.size().to_logical::<f64>(monitor.scale_factor());
                     let width = (logical.width - 80.0).clamp(900.0, 1400.0);
