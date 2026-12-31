@@ -8,7 +8,6 @@ import {
   BreadcrumbItem,
   BreadcrumbList,
   BreadcrumbPage,
-  BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -1371,7 +1370,11 @@ export default function App() {
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <img src="/gearless-icon.png" alt="" className="size-6" />
+                  <img
+                    src="/gearless-icon.png"
+                    alt=""
+                    className="size-8 rounded-lg object-contain"
+                  />
                 </EmptyMedia>
                 <EmptyTitle>gearless has stopped</EmptyTitle>
                 <EmptyDescription>
@@ -1411,10 +1414,6 @@ export default function App() {
           <SidebarTrigger className="-ml-1" />
           <Breadcrumb>
             <BreadcrumbList>
-              <BreadcrumbItem className="hidden md:block">
-                <span className="select-none">gearless</span>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden md:block" />
               <BreadcrumbItem>
                 <BreadcrumbPage>{VIEW_META[view]}</BreadcrumbPage>
               </BreadcrumbItem>

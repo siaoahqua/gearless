@@ -163,7 +163,7 @@ export function SenderView({
                   onBlur={(event) =>
                     onSaveBody(reply.id, event.target.value)
                   }
-                  className="h-72 max-h-[55vh] overflow-y-auto [field-sizing:fixed] font-mono text-xs leading-relaxed"
+                  className="max-h-[55vh] min-h-32 overflow-y-auto font-mono text-xs leading-relaxed"
                   aria-label="Reply body"
                 />
                 {reply.error ? (

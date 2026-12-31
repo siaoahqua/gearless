@@ -237,7 +237,7 @@ export function ReviewView({
           <PopoverContent align="end" className="w-72 space-y-4">
             <div className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">
-                Filter by reason
+                Case type
               </p>
               <Tabs value={filter} onValueChange={onFilterChange}>
                 <TabsList className="grid h-auto w-full grid-cols-2 gap-0.5 group-data-horizontal/tabs:h-auto">
@@ -253,16 +253,6 @@ export function ReviewView({
                 </TabsList>
               </Tabs>
             </div>
-            {hasActiveFilter ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full"
-                onClick={() => onFilterChange("all")}
-              >
-                Clear filter
-              </Button>
-            ) : null}
           </PopoverContent>
         </Popover>
       </div>
