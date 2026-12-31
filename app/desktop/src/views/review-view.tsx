@@ -2,6 +2,7 @@ import {
   CarIcon,
   CheckIcon,
   ClipboardCheckIcon,
+  SlidersHorizontalIcon,
   XIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,11 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { ReasonRow } from "@/components/reason-row";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -140,7 +146,7 @@ function CaseCard({
             Review case
           </Button>
           <Button
-            size="icon"
+            size="icon-sm"
             variant="outline"
             onClick={() => onComplete(item.id)}
             aria-label="Mark as completed"
@@ -148,7 +154,7 @@ function CaseCard({
             <CheckIcon />
           </Button>
           <Button
-            size="icon"
+            size="icon-sm"
             variant="outline"
             onClick={() => onDismiss(item.id)}
             aria-label="Dismiss"
@@ -197,6 +203,8 @@ export function ReviewView({
     });
   });
 
+  const hasActiveFilter = filter !== "all";
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -210,15 +218,49 @@ export function ReviewView({
                 : `${items.length} cases need attention`}
           </p>
         </div>
-        <Tabs value={filter} onValueChange={onFilterChange}>
-          <TabsList className="h-auto flex-wrap justify-start">
-            {FILTERS.map((entry) => (
-              <TabsTrigger key={entry.value} value={entry.value}>
-                {entry.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <Popover>
+          <span className="relative">
+            <PopoverTrigger asChild>
+              <Button
+                variant={hasActiveFilter ? "secondary" : "outline"}
+                size="icon-sm"
+                aria-label="Filters"
+                aria-pressed={hasActiveFilter}
+              >
+                <SlidersHorizontalIcon />
+              </Button>
+            </PopoverTrigger>
+            {hasActiveFilter ? (
+              <span className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary" />
+            ) : null}
+          </span>
+          <PopoverContent align="end" className="w-72 space-y-4">
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                Filter by reason
+              </p>
+              <Tabs value={filter} onValueChange={onFilterChange}>
+                <TabsList className="grid h-auto w-full grid-cols-2">
+                  {FILTERS.map((entry) => (
+                    <TabsTrigger key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+            {hasActiveFilter ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full"
+                onClick={() => onFilterChange("all")}
+              >
+                Clear filter
+              </Button>
+            ) : null}
+          </PopoverContent>
+        </Popover>
       </div>
 
       {filtered.length === 0 ? (
