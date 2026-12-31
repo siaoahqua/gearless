@@ -845,7 +845,6 @@ export default function App() {
   const copyCase = async (item: HistoryDetail, _review: ReviewItem | null) => {
     try {
       await navigator.clipboard.writeText(buildResultText(item.result));
-      toast("Copied.");
     } catch {
       showError("Could not copy to the clipboard.");
     }
@@ -1009,7 +1008,6 @@ export default function App() {
     if (!result) return;
     try {
       await navigator.clipboard.writeText(buildResultText(result.data));
-      toast("Copied.");
     } catch {
       showError("Could not copy to the clipboard.");
     }
@@ -1247,7 +1245,6 @@ export default function App() {
     try {
       await api("/api/login-mode", { method: "POST", body: { mode } });
       setStatus((prev) => (prev ? { ...prev, login_mode: mode } : prev));
-      toast("Saved.");
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
     }

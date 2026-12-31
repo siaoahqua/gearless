@@ -369,8 +369,49 @@ export function HistoryView({
           </StatusBadge>
         ),
       },
+      {
+        id: "actions",
+        header: () => null,
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={(event) => event.stopPropagation()}
+                aria-label="Email actions"
+              >
+                <MoreHorizontalIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setSelectedEmailKey(row.original.history_id);
+                }}
+              >
+                Open
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDeleteEmails([row.original]);
+                }}
+              >
+                <Trash2Icon />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ),
+      },
     ],
-    [],
+    [onDeleteEmails],
   );
 
   const emailTable = useReactTable({
@@ -695,14 +736,15 @@ export function HistoryView({
             ) : (
               <>
               <div className="overflow-x-auto rounded-md border">
-                <Table className="min-w-[848px] table-fixed">
+                <Table className="min-w-[820px] table-fixed">
                   <colgroup>
                     <col className="w-12" />
-                    <col className="w-36" />
-                    <col className="w-44" />
-                    <col className="w-56" />
                     <col className="w-40" />
-                    <col className="w-24" />
+                    <col className="w-44" />
+                    <col className="w-28" />
+                    <col className="w-28" />
+                    <col className="w-40" />
+                    <col className="w-12" />
                   </colgroup>
                   <TableHeader>
                     {emailTable.getHeaderGroups().map((headerGroup) => (
@@ -949,11 +991,11 @@ export function HistoryView({
                 <Table className="min-w-[820px] table-fixed">
                   <colgroup>
                     <col className="w-12" />
-                    <col className="w-44" />
                     <col className="w-40" />
-                    <col className="w-28" />
-                    <col className="w-24" />
                     <col className="w-44" />
+                    <col className="w-28" />
+                    <col className="w-28" />
+                    <col className="w-40" />
                     <col className="w-12" />
                   </colgroup>
                   <TableHeader>

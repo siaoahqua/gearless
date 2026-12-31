@@ -43,6 +43,16 @@ export function sourceLabel(source?: string) {
   return source === "email" ? "Email" : "Manual";
 }
 
+export function displayNameFromEmail(email?: string) {
+  const local = String(email || "").split("@")[0];
+  if (!local) return "";
+  const parts = local.split(/[._-]+/).filter(Boolean);
+  if (!parts.length) return "";
+  return parts
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 export function initialsFromEmail(email?: string) {
   const local = String(email || "").split("@")[0];
   if (!local) return "EC";

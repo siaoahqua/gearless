@@ -30,7 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { connectionState, initialsFromEmail } from "@/lib/format";
+import { displayNameFromEmail, initialsFromEmail } from "@/lib/format";
 import type { EmailStatus, Status, View } from "@/lib/types";
 
 const NAV: { view: View; label: string; icon: LucideIcon }[] = [
@@ -58,7 +58,7 @@ export function AppSidebar({
 }) {
   const creds = status?.credentials || {};
   const address = creds.email_full || creds.email || "";
-  const connection = connectionState(status, email);
+  const name = displayNameFromEmail(address) || "GEARS account";
   const signedIn = Boolean(status?.token?.valid);
 
   return (
@@ -118,11 +118,9 @@ export function AppSidebar({
                     </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">
-                      {address || "GEARS account"}
-                    </span>
+                    <span className="truncate font-medium">{name}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {connection.text}
+                      {address || "Not signed in"}
                     </span>
                   </div>
                 </SidebarMenuButton>
@@ -137,11 +135,9 @@ export function AppSidebar({
                     <span className="text-xs font-medium text-muted-foreground">
                       Signed in as
                     </span>
-                    <span className="truncate text-sm font-medium">
+                    <span className="truncate text-sm font-medium">{name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
                       {address || "Not signed in"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {connection.text}
                     </span>
                   </div>
                 </DropdownMenuLabel>
